@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Püüa sirge</title>
+<!--
+  Iseseisev õppematerjal: ei vaja internetti, teeke ega kontot.
+  Otse teise vaate avamiseks lisa aadressi lõppu #maastik
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --ink: #191919; --ink-2: #5c5c5c;
+    --grid: #e7e7e7; --axis: #c2c2c2; --mine: #f47230; --soft: #f5f5f3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  .top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center;
+         justify-content: space-between; margin-bottom: 12px; }
+  button { font: inherit; color: var(--ink); background: var(--surface); cursor: pointer;
+           border: 1px solid #8a8a8a; border-radius: 6px; padding: 7px 14px; min-height: 40px; }
+  button:hover { background: var(--soft); }
+  button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main:hover { background: #3a3a3a; }
+  :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .plots { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .plot { position: relative; width: 100%; }
+  .plot svg, .plot canvas { position: absolute; left: 0; top: 0; display: block; }
+  svg { user-select: none; -webkit-user-select: none; }
+  svg text { font-size: 13px; fill: var(--ink-2); }
+  svg text.strong { fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+  #line-hit, .handle { cursor: grab; touch-action: none; }
+  #land svg { cursor: crosshair; touch-action: none; }
+  .dragging, .dragging * { cursor: grabbing !important; }
+  #land-panel { display: none; }
+  .maastik #land-panel { display: block; }
+  .maastik .only-catch, .only-land { display: none !important; }
+  .maastik .only-land { display: block !important; }
+  .maastik .row.only-land { display: flex !important; }
+  @media (min-width: 660px) {
+    .maastik .plots { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; margin: 12px 0; }
+  .controls label { display: flex; justify-content: space-between; gap: 8px; }
+  .controls output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 28px; margin: 0; accent-color: var(--ink); }
+  .read { background: var(--soft); border-radius: 8px; padding: 12px 16px; margin: 12px 0;
+          display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: baseline; }
+  .read b { font-size: 24px; line-height: 1.2; }
+  .read .eq { font-variant-numeric: tabular-nums; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
+  .row label { display: inline-flex; gap: 8px; align-items: center; min-height: 40px; }
+  .row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+  #verdict { min-height: 3em; }
+  .scale { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .scale span.bar { display: flex; flex: 0 1 140px; height: 10px; }
+  .scale span.bar i { flex: 1; }
+  .q { border-top: 1px solid var(--grid); padding: 16px 0 8px; }
+  .q p { margin-bottom: 8px; }
+  .q .fb { min-height: 1.5em; margin-top: 8px; }
+  .q button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 6px 13px; font-weight: 600; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; padding: 6px 0; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--grid); font-size: 14px; }
+  .scroll { overflow-x: auto; }
+  #tip { position: fixed; pointer-events: none; background: #fff; border: 1px solid var(--axis); border-radius: 6px;
+         padding: 6px 10px; font-size: 13px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,.12); z-index: 5; }
+  .small { font-size: 14px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="top">
+    <h1 id="title">Püüa sirge</h1>
+    <div class="seg" role="group" aria-label="Vali vaade">
+      <button id="tab-catch" aria-pressed="true">1. Püüa sirge</button>
+      <button id="tab-land" aria-pressed="false">2. Vigade maastik</button>
+    </div>
+  </div>
+
+  <p class="only-catch">Iga punkt on üks tudeng: kui kaua ta õppis ja mitu punkti testis sai. Lohista sirget nii, et see kirjeldaks andmeid võimalikult hästi. Mida väiksem on ruutude pind kokku, seda parem on sirge.</p>
+  <p class="only-land">Vigade maastikul on iga koht üks võimalik sirge. Hele ala tähendab väikest viga, tume suurt. Lohista oranži punkti maastikul või sirget andmete joonisel ja jälgi, kuidas need koos liiguvad.</p>
+
+  <div class="plots">
+    <section>
+      <h2>Andmed ja sinu sirge</h2>
+      <div class="plot" id="data"></div>
+    </section>
+    <section id="land-panel">
+      <h2>Kui suur on viga iga sirge korral?</h2>
+      <div class="plot" id="land"></div>
+      <div class="scale"><span>väike viga</span><span class="bar" id="bar" aria-hidden="true"></span><span>suur viga</span></div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <div><label for="m"><span>Tõus (β₁), punkti tunni kohta</span><output id="m-out" for="m"></output></label>
+      <input type="range" id="m" min="-2" max="12" step="0.1"></div>
+    <div><label for="b"><span>Vabaliige (β₀), punkti</span><output id="b-out" for="b"></output></label>
+      <input type="range" id="b" min="0" max="80" step="0.5"></div>
+  </div>
+
+  <div class="read">
+    <span>Vigade ruutude summa (RSS) <b id="rss"></b></span>
+    <span class="eq" id="eq"></span>
+  </div>
+
+  <div class="row">
+    <span id="err-label">Vead joonisel:</span>
+    <div class="seg" role="group" aria-labelledby="err-label" id="err">
+      <button data-e="none" aria-pressed="false">Peida</button>
+      <button data-e="lines" aria-pressed="false">Jooned</button>
+      <button data-e="squares" aria-pressed="true">Ruudud</button>
+    </div>
+  </div>
+
+  <div class="row only-catch">
+    <button class="main" id="compare">Võrdle parima sirgega</button>
+    <button id="new">Uued andmed</button>
+  </div>
+  <p class="only-catch" id="verdict" aria-live="polite"></p>
+
+  <div class="row only-land">
+    <button class="main" id="roll">Lase punktil orgu veereda</button>
+    <button id="reset">Algusesse</button>
+    <label><input type="checkbox" id="show-best"> Näita parimat sirget</label>
+    <label><input type="checkbox" id="show-valley"> Näita oru põhja</label>
+  </div>
+  <p class="only-land small" id="valley-note" hidden>Oru põhi näitab iga tõusu jaoks parimat vabaliiget. Org on viltu: kui üks parameeter muutub, muutub ka teise parim väärtus.</p>
+
+  <div class="only-land" id="questions"></div>
+
+  <details>
+    <summary>Näita andmeid ja vigu tabelina</summary>
+    <div class="scroll"><table>
+      <thead><tr><th>Õppis (h)</th><th>Tulemus</th><th>Ennustus</th><th>Viga</th><th>Viga ruudus</th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+    <p class="small" style="margin-top:8px">Viga ehk jääkliige = tegelik tulemus − sirge ennustus. Andmed on väljamõeldud.</p>
+  </details>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const X = [0, 10], Y = [0, 100], M = [-2, 12], B = [0, 80];
+  const START = { m: 1, b: 60 };
+  const RAMP = ["#cce3fd","#b6d5f8","#9dc8f7","#84b9f3","#6aabf1","#519ced","#338ced","#257de0","#2370cd","#1b64be","#1757ac","#0f4a96","#0e3d7e"];
+  const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
+  const fmt = (v, d = 1) => {
+    const s = Math.abs(v).toFixed(d), neg = v < 0 && Number(s) !== 0;
+    const [i, f] = s.split(".");
+    return (neg ? "−" : "") + i.replace(/\B(?=(\d{3})+$)/g, "\u00a0") + (f ? "," + f : "");
+  };
+
+  /* ---------- andmed ja arvutused ---------- */
+  function rng(seed) {
+    return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function fit(pts) {
+    const n = pts.length, mx = pts.reduce((s, p) => s + p.x, 0) / n, my = pts.reduce((s, p) => s + p.y, 0) / n;
+    const sxx = pts.reduce((s, p) => s + (p.x - mx) ** 2, 0), sxy = pts.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0);
+    const m = sxy / sxx;
+    return { m, b: my - m * mx, mx, my };
+  }
+  function makeData(seed) {
+    const r = rng(seed), gauss = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+    for (;;) {
+      const b = 18 + r() * 25, m = 3 + r() * (Math.min(7.5, (88 - b) / 9.5) - 3), pts = [];
+      for (let i = 0; i < 10; i++) {
+        const x = Math.round((0.7 + i * 0.93 + (r() - 0.5) * 0.6) * 10) / 10;
+        pts.push({ x, y: Math.round(b + m * x + gauss() * 8) });
+      }
+      const f = fit(pts);
+      if (pts.every(p => p.y >= 4 && p.y <= 97) && f.m > 2 && f.m < 9 && f.b > 18 && f.b < 48) return pts;
+    }
+  }
+  const rssOf = (m, b) => pts.reduce((s, p) => s + (p.y - b - m * p.x) ** 2, 0);
+
+  let pts, best, bestRss, m = START.m, b = START.b;
+  let errMode = "squares", showBest = false, showValley = false, landMode = false, trail = [], anim = 0, bgKey = "";
+
+  function loadData(seed) { pts = makeData(seed); best = fit(pts); bestRss = rssOf(best.m, best.b); bgKey = ""; }
+
+  /* ---------- joonised ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  const PAD = { l: 56, r: 14, t: 10, b: 42 };
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  const set = (e, attrs) => { for (const k in attrs) e.setAttribute(k, attrs[k]); };
+
+  const dataBox = $("data"), landBox = $("land");
+  const canvas = document.createElement("canvas"); landBox.appendChild(canvas);
+  const dSvg = el("svg", { role: "img", "aria-label": "Hajuvusdiagramm: õppimisaeg ja testi tulemus koos sinu sirgega. Sirget saab muuta ka allpool olevate liuguritega." }, dataBox);
+  const lSvg = el("svg", { role: "img", "aria-label": "Vigade maastik: vea suurus iga tõusu ja vabaliikme korral. Punkti saab liigutada ka allpool olevate liuguritega." }, landBox);
+  const defs = el("defs", {}, dSvg), clipR = el("rect", {}, el("clipPath", { id: "clip" }, defs));
+  const dAxes = el("g", {}, dSvg), clipG = el("g", { "clip-path": "url(#clip)" }, dSvg);
+  const gErr = el("g", {}, clipG);
+  const bestLine = el("line", { stroke: "#191919", "stroke-width": 2, "stroke-dasharray": "6 4" }, clipG);
+  const mineLine = el("line", { stroke: "#f47230", "stroke-width": 3, "stroke-linecap": "round" }, clipG);
+  const lineHit = el("line", { id: "line-hit", stroke: "transparent", "stroke-width": 26 }, clipG);
+  const gPts = el("g", {}, dSvg), gMean = el("g", {}, dSvg);
+  const mkHandle = () => { const g = el("g", { class: "handle" }, dSvg);
+    el("circle", { r: 22, fill: "transparent" }, g);
+    el("circle", { r: 10, fill: "#f47230", stroke: "#fff", "stroke-width": 2.5 }, g);
+    return { g, t: el("text", { class: "strong" }, g) }; };
+  const hB = mkHandle(), hM = mkHandle();
+  hB.t.textContent = "vabaliige"; hM.t.textContent = "tõus";
+  const lAxes = el("g", {}, lSvg), lOver = el("g", {}, lSvg);
+
+  let D = {}, L = {};
+  function frame(box, svg, xr, yr, h) {
+    const w = box.clientWidth; box.style.height = h + "px"; set(svg, { width: w, height: h });
+    const iw = w - PAD.l - PAD.r, ih = h - PAD.t - PAD.b;
+    return { w, h, iw, ih,
+      x: v => PAD.l + (v - xr[0]) / (xr[1] - xr[0]) * iw, y: v => PAD.t + (yr[1] - v) / (yr[1] - yr[0]) * ih,
+      ix: p => xr[0] + (p - PAD.l) / iw * (xr[1] - xr[0]), iy: p => yr[1] - (p - PAD.t) / ih * (yr[1] - yr[0]) };
+  }
+  function axes(g, F, xt, yt, xl, yl, grid) {
+    g.textContent = "";
+    for (const v of yt) {
+      if (grid) el("line", { x1: PAD.l, x2: F.w - PAD.r, y1: F.y(v), y2: F.y(v), stroke: v ? "#e7e7e7" : "#c2c2c2" }, g);
+      el("text", { x: PAD.l - 16, y: F.y(v) + 4, "text-anchor": "end" }, g).textContent = fmt(v, 0);
+    }
+    for (const v of xt) el("text", { x: F.x(v), y: F.h - PAD.b + 18, "text-anchor": "middle" }, g).textContent = fmt(v, 0);
+    el("text", { x: PAD.l + F.iw / 2, y: F.h - 5, "text-anchor": "middle" }, g).textContent = xl;
+    el("text", { x: 0, y: 0, "text-anchor": "middle", transform: `translate(12 ${PAD.t + F.ih / 2}) rotate(-90)` }, g).textContent = yl;
+  }
+  function layout() {
+    const h = landMode ? 340 : Math.round(Math.min(420, Math.max(300, dataBox.clientWidth * 0.62)));
+    D = frame(dataBox, dSvg, X, Y, h);
+    set(clipR, { x: PAD.l, y: PAD.t, width: Math.max(0, D.iw), height: D.ih });
+    axes(dAxes, D, [0, 2, 4, 6, 8, 10], [0, 20, 40, 60, 80, 100], "Õppimisaeg (tundi)", "Testi tulemus (punkti)", true);
+    if (landMode) {
+      L = frame(landBox, lSvg, M, B, h);
+      axes(lAxes, L, [-2, 0, 2, 4, 6, 8, 10, 12], [0, 20, 40, 60, 80], "Tõus", "Vabaliige", false);
+      paintLand();
+    }
+    render();
+  }
+  function paintLand() {
+    const k = Math.min(2, window.devicePixelRatio || 1), W = Math.round(L.iw * k), H = Math.round(L.ih * k);
+    const key = W + "x" + H; if (key === bgKey || W < 2) return; bgKey = key;
+    canvas.width = W; canvas.height = H;
+    Object.assign(canvas.style, { left: PAD.l + "px", top: PAD.t + "px", width: L.iw + "px", height: L.ih + "px" });
+    const ctx = canvas.getContext("2d"), img = ctx.createImageData(W, H);
+    const rgb = RAMP.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+    const top = Math.max(...M.flatMap(mm => B.map(bb => rssOf(mm, bb)))) - bestRss;
+    let sx = 0, sxx = 0; for (const p of pts) { sx += p.x; sxx += p.x * p.x; }
+    const n = pts.length;
+    for (let j = 0, q = 0; j < H; j++) {
+      const db = B[1] - (j + .5) / H * (B[1] - B[0]) - best.b;
+      for (let i = 0; i < W; i++, q += 4) {
+        const dm = M[0] + (i + .5) / W * (M[1] - M[0]) - best.m;
+        /* RSS kasv võrreldes parima sirgega; juur teeb ka oru põhja lähedased erinevused nähtavaks */
+        const t = Math.sqrt((sxx * dm * dm + 2 * sx * dm * db + n * db * db) / top);
+        const c = rgb[Math.min(12, Math.floor(t * 13))];
+        img.data[q] = c[0]; img.data[q + 1] = c[1]; img.data[q + 2] = c[2]; img.data[q + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function render() {
+    const yAt = x => b + m * x, rss = rssOf(m, b);
+    /* vead */
+    gErr.textContent = "";
+    if (errMode !== "none") for (const p of pts) {
+      const x = D.x(p.x), y1 = D.y(p.y), y2 = D.y(yAt(p.x)), s = Math.abs(y1 - y2);
+      if (errMode === "squares") {
+        const left = (p.y > yAt(p.x)) === (m >= 0);
+        el("rect", { class: "sq", x: left ? x - s : x, y: Math.min(y1, y2), width: s, height: s, fill: "#f47230", "fill-opacity": .14, stroke: "#f47230", "stroke-opacity": .55 }, gErr);
+      } else el("line", { x1: x, x2: x, y1, y2, stroke: "#f47230", "stroke-width": 2 }, gErr);
+    }
+    /* sirged */
+    const L1 = { x1: D.x(0), x2: D.x(10), y1: D.y(yAt(0)), y2: D.y(yAt(10)) };
+    set(mineLine, L1); set(lineHit, L1);
+    set(bestLine, { x1: D.x(0), x2: D.x(10), y1: D.y(best.b), y2: D.y(best.b + 10 * best.m), visibility: showBest ? "visible" : "hidden" });
+    /* punktid */
+    gPts.textContent = "";
+    for (const p of pts) el("circle", { cx: D.x(p.x), cy: D.y(p.y), r: 5.5, fill: "#3d3d3d", stroke: "#fff", "stroke-width": 2, "pointer-events": "none" }, gPts);
+    /* sangad: vasak nihutab, parem pöörab */
+    let hx = 10;
+    if (yAt(hx) > 97) hx = (97 - b) / m; else if (yAt(hx) < 3) hx = (3 - b) / m;
+    hx = Math.max(1, hx || 1);
+    const hy = clamp(yAt(hx), Y);
+    hB.g.setAttribute("transform", `translate(${D.x(0)} ${D.y(b)})`);
+    hM.g.setAttribute("transform", `translate(${D.x(hx)} ${D.y(hy)})`);
+    const covers = dy => pts.some(p => D.x(p.x) < D.x(0) + 82 && Math.abs(D.y(p.y) - (D.y(b) + dy - 4)) < 15);
+    const below = b >= 10 && (b > 92 || covers(-16) || (m >= 0 && !covers(26)));
+    set(hB.t, { x: 14, y: below ? 26 : -16 });
+    set(hM.t, { x: hx > 8.5 ? 8 : 16, y: hy < 12 || m < 0 ? -18 : 30, "text-anchor": hx > 8.5 ? "end" : "start" });
+    /* andmete keskpunkt */
+    gMean.textContent = "";
+    if (landMode && showValley) {
+      const cx = D.x(best.mx), cy = D.y(best.my);
+      el("path", { d: `M${cx - 9} ${cy}H${cx + 9}M${cx} ${cy - 9}V${cy + 9}`, stroke: "#191919", "stroke-width": 3 }, gMean);
+      el("text", { class: "strong", x: cx + 10, y: cy + 24 }, gMean).textContent = "keskpunkt";
+    }
+    /* maastik */
+    if (landMode) {
+      lOver.textContent = "";
+      if (showValley) {
+        const at = mm => best.my - mm * best.mx;
+        const ms = [(best.my - B[1]) / best.mx, (best.my - B[0]) / best.mx].map(v => clamp(v, M));
+        const a = { x1: L.x(ms[0]), y1: L.y(at(ms[0])), x2: L.x(ms[1]), y2: L.y(at(ms[1])) };
+        el("line", { ...a, stroke: "#fff", "stroke-width": 5 }, lOver);
+        el("line", { ...a, stroke: "#191919", "stroke-width": 2, class: "valley" }, lOver);
+      }
+      if (trail.length > 1) {
+        const d = "M" + trail.map(t => L.x(t[0]).toFixed(1) + " " + L.y(t[1]).toFixed(1)).join("L");
+        el("path", { d, fill: "none", stroke: "#fff", "stroke-width": 5 }, lOver);
+        el("path", { d, fill: "none", stroke: "#f47230", "stroke-width": 2.5 }, lOver);
+      }
+      if (showBest) {
+        const x = L.x(best.m), y = L.y(best.b);
+        el("path", { d: `M${x - 9} ${y - 9}L${x + 9} ${y + 9}M${x - 9} ${y + 9}L${x + 9} ${y - 9}`, stroke: "#191919", "stroke-width": 3 }, lOver);
+        el("text", { class: "strong", x: x + 14, y: y - 10 }, lOver).textContent = "parim";
+      }
+      el("circle", { id: "dot", cx: L.x(m), cy: L.y(b), r: 9, fill: "#f47230", stroke: "#fff", "stroke-width": 2.5 }, lOver);
+    }
+    /* numbrid */
+    $("m").value = m; $("b").value = b;
+    $("m-out").textContent = fmt(m); $("b-out").textContent = fmt(b);
+    $("rss").textContent = fmt(rss, 0);
+    $("eq").textContent = `tulemus = ${fmt(b)} ${m < 0 && fmt(m) !== "0,0" ? "−" : "+"} ${fmt(Math.abs(m))} · tunnid`;
+    $("rows").innerHTML = pts.map(p => { const e = p.y - yAt(p.x);
+      return `<tr><td>${fmt(p.x)}</td><td>${p.y}</td><td>${fmt(yAt(p.x))}</td><td>${fmt(e)}</td><td>${fmt(e * e, 0)}</td></tr>`; }).join("");
+    $("compare").textContent = showBest ? "Peida parim sirge" : "Võrdle parima sirgega";
+    $("show-best").checked = showBest; $("show-valley").checked = showValley;
+    $("valley-note").hidden = !showValley;
+    if (!showBest) $("verdict").textContent = "";
+  }
+
+  function verdict() {
+    if (!showBest) return;
+    const more = (rssOf(m, b) / bestRss - 1) * 100, dm = m - best.m, db = b - best.b;
+    const head = more < 2 ? "Suurepärane! Sinu sirge on praktiliselt sama hea kui parim."
+      : more < 15 ? "Väga lähedal!" : more < 80 ? "Suund on õige, aga viga saab veel vähendada." : "Parim sirge on sinu omast veel üsna kaugel.";
+    let t = head;
+    if (more >= 2) {
+      t += more > 300 ? ` Sinu RSS on ${fmt(more / 100 + 1, 0)} korda suurem kui parimal.` : ` Sinu RSS on ${fmt(Math.max(1, more), 0)}% suurem kui parimal.`;
+      const h = [];
+      if (Math.abs(dm) >= .3) h.push("tõus on liiga " + (dm > 0 ? "suur" : "väike"));
+      if (Math.abs(db) >= 1.5) h.push("vabaliige on liiga " + (db > 0 ? "suur" : "väike"));
+      if (h.length) t += " Vihje: " + h.join(" ja ") + ".";
+    }
+    $("verdict").textContent = `${t} Katkendjoon on parim sirge: tõus ${fmt(best.m)}, vabaliige ${fmt(best.b)}, RSS ${fmt(bestRss, 0)}.`;
+  }
+  let vt = 0;
+  function move(nm, nb, keepTrail) {
+    if (!keepTrail) { cancelAnimationFrame(anim); trail = []; }
+    m = clamp(nm, M); b = clamp(nb, B); render();
+    clearTimeout(vt); vt = setTimeout(verdict, 250);
+  }
+
+  /* ---------- lohistamine ---------- */
+  function drag(target, svg, start) {
+    target.addEventListener("pointerdown", ev => {
+      if (ev.button) return;
+      ev.preventDefault(); $("tip").hidden = true;
+      const pos = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      const onMove = start(...pos(ev));
+      target.setPointerCapture(ev.pointerId); document.body.classList.add("dragging");
+      const mv = e => { if (e.pointerId === ev.pointerId) onMove(...pos(e)); };
+      const up = e => { if (e.pointerId !== ev.pointerId) return;
+        document.body.classList.remove("dragging");
+        target.removeEventListener("pointermove", mv);
+        target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up); };
+      target.addEventListener("pointermove", mv);
+      target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
+    });
+  }
+  const shift = (px, py) => { const b0 = b, y0 = D.iy(py); return (x, y) => move(m, b0 + D.iy(y) - y0); };
+  drag(hB.g, dSvg, shift);
+  drag(lineHit, dSvg, shift);
+  drag(hM.g, dSvg, () => (x, y) => move((clamp(D.iy(y), Y) - b) / Math.max(1, D.ix(x)), b));
+  drag(lSvg, lSvg, (x, y) => { const go = (px, py) => move(L.ix(px), L.iy(py)); go(x, y); return go; });
+
+  /* ---------- kohtspikker punktidel ---------- */
+  dSvg.addEventListener("pointermove", e => {
+    const tip = $("tip"); if (document.body.classList.contains("dragging") || e.pointerType === "touch") return;
+    const r = dSvg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    const d = p => Math.hypot(D.x(p.x) - px, D.y(p.y) - py), p = pts.reduce((a, c) => d(c) < d(a) ? c : a);
+    if (d(p) > 16) { tip.hidden = true; return; }
+    const yh = b + m * p.x;
+    tip.innerHTML = `Õppis ${fmt(p.x)} h<br>Tulemus ${p.y}, ennustus ${fmt(yh)}<br>Viga <strong>${fmt(p.y - yh)}</strong>, ruudus ${fmt((p.y - yh) ** 2, 0)}`;
+    tip.hidden = false;
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+    tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + "px";
+  });
+  dSvg.addEventListener("pointerleave", () => { $("tip").hidden = true; });
+
+  /* ---------- nupud ---------- */
+  $("m").addEventListener("input", e => move(+e.target.value, b));
+  $("b").addEventListener("input", e => move(m, +e.target.value));
+  $("err").addEventListener("click", e => { const k = e.target.dataset.e; if (!k) return; errMode = k;
+    for (const x of $("err").children) x.setAttribute("aria-pressed", x === e.target); render(); });
+  $("compare").onclick = () => { showBest = !showBest; render(); verdict(); };
+  $("new").onclick = () => { loadData((Math.random() * 2 ** 31) | 0); showBest = false; move(START.m, START.b); };
+  $("reset").onclick = () => move(START.m, START.b);
+  $("show-best").onchange = e => { showBest = e.target.checked; render(); verdict(); };
+  $("show-valley").onchange = e => { showValley = e.target.checked; render(); };
+
+  /* Punkt liigub kogu aeg kõige järsemas allamäge suunas (gradientlaskumine). */
+  $("roll").onclick = () => {
+    cancelAnimationFrame(anim);
+    const rm = M[1] - M[0], rb = B[1] - B[0];
+    let sx = 0, sxx = 0; for (const p of pts) { sx += p.x; sxx += p.x * p.x; }
+    const A = sxx * rm * rm, C = sx * rm * rb, E = pts.length * rb * rb;
+    const mid = (A + E) / 2, rad = Math.hypot((A - E) / 2, C), l1 = mid + rad, l2 = mid - rad;
+    const th = Math.atan2(2 * C, A - E) / 2, c = Math.cos(th), s = Math.sin(th);
+    const u0 = (m - best.m) / rm, v0 = (b - best.b) / rb, p1 = c * u0 + s * v0, p2 = -s * u0 + c * v0;
+    const T = 6 / l2, dur = 4500, t0 = performance.now();
+    trail = [[m, b]];
+    const finish = () => { showBest = true; trail.push([best.m, best.b]); move(best.m, best.b, true); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+    const step = now => {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur)); if (k >= 1) { finish(); return; }
+      const t = T * k ** 3, a1 = p1 * Math.exp(-l1 * t), a2 = p2 * Math.exp(-l2 * t);
+      const nm = best.m + (c * a1 - s * a2) * rm, nb = best.b + (s * a1 + c * a2) * rb;
+      trail.push([clamp(nm, M), clamp(nb, B)]); move(nm, nb, true);
+      anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  };
+
+  /* ---------- küsimused ---------- */
+  const QS = [
+    { q: "Muuda ainult vabaliiget. Kuidas liigub punkt maastikul?", a: ["Ainult üles-alla", "Ainult vasakule-paremale", "Viltu"], ok: 0,
+      yes: "Õige. Vabaliige on püstteljel, seega muutub ainult punkti kõrgus. Andmete joonisel nihkub kogu sirge, kuid selle kalle jääb samaks.",
+      no: "Proovi järele: liiguta ainult vabaliikme liugurit ja vaata oranži punkti." },
+    { q: "Punkt on oru põhjas ja sa suurendad tõusu. Mida teha vabaliikmega, et viga jääks võimalikult väikseks?", a: ["Suurendada", "Vähendada", "Jätta samaks"], ok: 1,
+      yes: "Õige. Järsem sirge peab algama madalamalt, muidu läheb see punktidest üle. Seepärast ongi org viltu.",
+      no: "Proovi järele: vajuta „Lase punktil orgu veereda“, suurenda siis tõusu ja otsi vabaliikmega uuesti väikseim RSS." },
+    { q: "Lülita sisse „Näita oru põhja“ ja liigu mööda musta joont. Mis on kõigil neil sirgetel ühist?", a: ["Neil on sama tõus", "Need läbivad kõiki punkte", "Need läbivad andmete keskpunkti"], ok: 2,
+      yes: "Õige. Keskpunkt on keskmine õppimisaeg ja keskmine tulemus. Oru põhjas liikudes pöördub sirge ümber selle punkti.",
+      no: "Vaata andmete joonisel musta risti kirjaga „keskpunkt“ ja jälgi, kus sirge sellest möödub." }
+  ];
+  $("questions").innerHTML = "<h2 style='margin-top:24px'>Ennusta ja kontrolli</h2><p class='small'>Vasta kõigepealt kõhutunde järgi, siis proovi joonisel järele.</p>" +
+    QS.map((x, i) => `<div class="q"><p id="q${i}">${x.q}</p><div class="row" style="margin:0" role="group" aria-labelledby="q${i}">` +
+      x.a.map((t, j) => `<button data-q="${i}" data-a="${j}" aria-pressed="false">${t}</button>`).join("") + `</div><p class="fb" aria-live="polite"></p></div>`).join("");
+  $("questions").addEventListener("click", e => {
+    const bt = e.target.closest("button"); if (!bt) return;
+    const x = QS[bt.dataset.q], box = bt.closest(".q");
+    for (const o of box.querySelectorAll("button")) o.setAttribute("aria-pressed", o === bt);
+    box.querySelector(".fb").textContent = +bt.dataset.a === x.ok ? "✓ " + x.yes : "Veel mitte. " + x.no;
+  });
+
+  /* ---------- vaated ---------- */
+  function view(land) {
+    landMode = land; $("app").classList.toggle("maastik", land);
+    $("title").textContent = land ? "Vigade maastik" : "Püüa sirge";
+    $("tab-catch").setAttribute("aria-pressed", !land); $("tab-land").setAttribute("aria-pressed", land);
+    layout(); verdict();
+  }
+  $("tab-catch").onclick = () => view(false);
+  $("tab-land").onclick = () => view(true);
+  $("bar").innerHTML = RAMP.map(c => `<i style="background:${c}"></i>`).join("");
+
+  /* esimene andmestik on alati sama ja org jääb maastiku keskele */
+  let seed = 1; do loadData(seed++); while (!(best.b > 28 && best.b < 36 && best.m > 4.5 && best.m < 6));
+  view(location.hash === "#maastik");
+  let lastW = dataBox.clientWidth;
+  new ResizeObserver(() => { const w = dataBox.clientWidth; if (w && w !== lastW) { lastW = w; layout(); } }).observe(dataBox);
+})();
+</script>
+</body>
+</html>
