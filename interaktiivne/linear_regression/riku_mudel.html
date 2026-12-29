@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riku mudel ära</title>
+<!--
+  Iseseisev õppematerjal: ei vaja internetti, teeke ega kontot.
+  Teise või kolmanda vaate avamiseks lisa aadressi lõppu #vead või #otsus
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --ink: #191919; --ink-2: #5c5c5c; --grid: #e7e7e7; --axis: #c2c2c2; --soft: #f5f5f3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0; }
+  h2 { font-size: 16px; margin: 24px 0 4px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  [hidden] { display: none !important; }
+  .top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  button { font: inherit; color: var(--ink); background: var(--surface); cursor: pointer; border: 1px solid #8a8a8a; border-radius: 6px; padding: 7px 14px; min-height: 40px; }
+  button:hover { background: var(--soft); }
+  button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main:hover { background: #3a3a3a; }
+  :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
+  .row label { display: inline-flex; gap: 8px; align-items: center; min-height: 40px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+  input[type=range] { width: 100%; height: 28px; margin: 0; accent-color: var(--ink); }
+  .three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 24px; margin: 12px 0; }
+  @media (min-width: 660px) { .three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .lab { display: flex; justify-content: space-between; gap: 8px; }
+  .lab output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; }
+  .read { background: var(--soft); border-radius: 8px; padding: 12px 16px; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: baseline; }
+  .read b { font-size: 24px; line-height: 1.2; }
+  .bars { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content; gap: 8px 12px; align-items: center; max-width: 640px; margin: 8px 0 12px; }
+  .bars .track { position: relative; height: 18px; border-left: 1px solid var(--axis); }
+  .bars .track i { display: block; height: 18px; border-radius: 0 4px 4px 0; }
+  .bars .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .plot { position: relative; width: 100%; }
+  svg { display: block; user-select: none; -webkit-user-select: none; }
+  svg text { font-size: 13px; fill: var(--ink-2); }
+  .q { border-top: 1px solid var(--grid); padding: 16px 0 8px; }
+  .q p { margin-bottom: 8px; }
+  .q .fb { min-height: 1.5em; margin-top: 8px; }
+  .q button { text-align: left; }
+  .q button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 6px 13px; font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--grid); font-size: 14px; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .small { font-size: 14px; color: var(--ink-2); }
+</style>
+<style>
+  .leg span.item { display: inline-block; white-space: nowrap; margin-right: 16px; }
+  @media (max-width: 480px) { #cmp td, #v0 th { font-size: 13px; padding-right: 7px; } #cmp td:first-child { white-space: normal; } #cmp .key { margin-right: 4px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 id="title"></h1>
+    <div class="seg" role="group" aria-label="Vali vaade" id="tabs">
+      <button data-v="0">1. Riku</button><button data-v="1">2. Vead</button><button data-v="2">3. Otsus</button>
+    </div>
+  </div>
+
+  <!-- 1 -->
+  <section id="v0">
+    <p>Need 12 punkti järgivad kenasti sirget. Lohista üks punkt üles või alla ja vaata, kui palju suudab üksainus tudeng mudelit muuta. Teist punkti haarates läheb eelmine oma kohale tagasi.</p>
+    <div class="plot" id="g" style="max-width:600px"></div>
+    <p class="small leg" id="legend"></p>
+    <div class="three" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:600px">
+      <div><label class="lab" for="pi"><span>Punkt (vasakult)</span><output id="pio" for="pi"></output></label><input type="range" id="pi" min="1" max="12" step="1"></div>
+      <div><label class="lab" for="py"><span>Selle tudengi tulemus</span><output id="pyo" for="py"></output></label><input type="range" id="py" min="0" max="100" step="1"></div>
+    </div>
+    <div class="row"><button id="reset">Taasta andmed</button>
+      <label><input type="checkbox" id="lad"> Näita ka absoluutvigade sirget</label></div>
+    <p class="small" id="ladnote" hidden>Sinine sirge vähendab vigade absoluutväärtuste summat, mitte ruutude summat. Suur viga ei saa seal ruutu võtmisega lisakaalu, seepärast tõmbab üks erind seda tavaliselt palju vähem. R² võib sellel sirgel olla isegi negatiivne, sest R² arvestab just vigade ruute.</p>
+    <div class="scroll"><table><thead><tr><th></th><th>Tõus</th><th>Vabaliige</th><th>R²</th><th>MAE</th><th>RMSE</th></tr></thead><tbody id="cmp"></tbody></table></div>
+    <h2>Ülesanded</h2>
+    <div id="tasks"></div>
+    <div id="qs0"></div>
+  </section>
+
+  <!-- 2 -->
+  <section id="v1">
+    <p>Siin sirge ei liigu. Üheksa ennustust eksivad täpselt 5 punkti võrra. Muuda kümnenda viga ja võrdle, kuidas kasvavad MAE ja RMSE.</p>
+    <div class="plot" id="e" style="max-width:600px"></div>
+    <div style="max-width:600px"><label class="lab" for="err"><span>Kümnenda punkti viga</span><output id="erro" for="err"></output></label><input type="range" id="err" min="0" max="55" step="1"></div>
+    <h2>Keskmine viga</h2>
+    <div class="bars" id="mets"></div>
+    <h2>Kui suure osa veast annab see üks punkt?</h2>
+    <div class="bars" id="share"></div>
+    <p id="say"></p>
+    <div id="qs1"></div>
+  </section>
+
+  <!-- 3 -->
+  <section id="v2">
+    <p>Erindit ei kustutata lihtsalt sellepärast, et see rikub mudelit. Vali juhtum, vaata erindi mõju ja otsusta, mida teha.</p>
+    <div class="seg" role="group" aria-label="Vali juhtum" id="cases"><button data-k="0">Juhtum A</button><button data-k="1">Juhtum B</button><button data-k="2">Juhtum C</button></div>
+    <p id="story" style="margin-top:12px"></p>
+    <div class="plot" id="c" style="max-width:600px"></div>
+    <div class="row"><label><input type="checkbox" id="without"> Arvuta sirge ilma erindita</label></div>
+    <div class="scroll"><table><thead><tr><th></th><th>Tõus</th><th>Vabaliige</th><th>R²</th></tr></thead><tbody id="ctab"></tbody></table></div>
+    <h2>Mida sa teed?</h2>
+    <div class="q" id="decide"></div>
+  </section>
+
+  <p class="small" style="margin-top:24px">Kõik andmed ja juhtumid on väljamõeldud.</p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const fmt = (v, d = 1) => { const s = Math.abs(v).toFixed(d); return (v < 0 && +s ? "−" : "") + s.replace(".", ","); };
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const ORANGE = "#f47230", BLUE = "#257de0";
+
+  /* ---------- arvutused ---------- */
+  function ols(p) {
+    const mx = mean(p.map(q => q[0])), my = mean(p.map(q => q[1]));
+    const m = p.reduce((s, q) => s + (q[0] - mx) * (q[1] - my), 0) / p.reduce((s, q) => s + (q[0] - mx) ** 2, 0);
+    return measure(p, m, my - m * mx);
+  }
+  function measure(p, m, b) {
+    const e = p.map(q => q[1] - b - m * q[0]), my = mean(p.map(q => q[1])), rss = e.reduce((s, v) => s + v * v, 0);
+    return { m, b, r2: 1 - rss / p.reduce((s, q) => s + (q[1] - my) ** 2, 0), mae: mean(e.map(Math.abs)), rmse: Math.sqrt(rss / p.length) };
+  }
+  function lad(p) { /* vähima absoluutvigade summaga sirge läbib alati vähemalt kaht punkti: proovime kõik paarid läbi */
+    let best = null;
+    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+      const m = (p[j][1] - p[i][1]) / (p[j][0] - p[i][0]), s = measure(p, m, p[i][1] - m * p[i][0]);
+      if (!best || s.mae < best.mae - 1e-12) best = s;
+    }
+    return best;
+  }
+
+  /* ---------- joonis ---------- */
+  let clipN = 0;
+  function chart(box, label) {
+    const w = box.clientWidth, h = Math.round(clamp(w * .65, 260, 380)), P = { l: 44, r: 12, t: 10, b: 42 }, iw = w - P.l - P.r, ih = h - P.t - P.b, id = "k" + ++clipN;
+    const x = v => P.l + v / 10 * iw, y = v => P.t + (100 - v) / 100 * ih;
+    let g = `<defs><clipPath id="${id}"><rect x="${P.l}" y="${P.t}" width="${iw}" height="${ih}"/></clipPath></defs>`;
+    for (const v of [0, 20, 40, 60, 80, 100]) g += `<line x1="${P.l}" x2="${w - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? "#e7e7e7" : "#c2c2c2"}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    for (const v of [0, 2, 4, 6, 8, 10]) g += `<text x="${x(v)}" y="${h - P.b + 18}" text-anchor="middle">${v}</text>`;
+    g += `<text x="${P.l + iw / 2}" y="${h - 5}" text-anchor="middle">Õppimisaeg (tundi)</text><text text-anchor="middle" transform="translate(12 ${P.t + ih / 2}) rotate(-90)">Testi tulemus (punkti)</text>`;
+    return { x, y, iy: p => 100 - (p - P.t) / ih * 100,
+      line: (s, color, dash) => { g += `<line clip-path="url(#${id})" x1="${x(0)}" x2="${x(10)}" y1="${y(s.b)}" y2="${y(s.b + 10 * s.m)}" stroke="${color}" stroke-width="${dash ? 2 : 3}"${dash ? ' stroke-dasharray="6 4"' : ""}/>`; },
+      dot: (q, hot, hollow) => { g += `<circle class="pt" cx="${x(q[0])}" cy="${y(q[1])}" r="${hot ? 8 : 5.5}" fill="${hollow ? "#fff" : hot ? ORANGE : "#3d3d3d"}" stroke="${hollow ? "#666" : "#fff"}" stroke-width="2"/>`; },
+      add: s => { g += s; }, clip: `url(#${id})`,
+      done: () => { box.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="${label}">${g}</svg>`; } };
+  }
+  const tr = (name, s, all, color) => `<tr><td>${color ? `<span class="key" style="background:${color}"></span>` : ""}${name}</td><td>${fmt(s.m)}</td><td>${fmt(s.b)}</td><td>${fmt(s.r2, 2)}</td>${all ? `<td>${fmt(s.mae)}</td><td>${fmt(s.rmse)}</td>` : ""}</tr>`;
+
+  /* ---------- 1. riku ---------- */
+  const NOISE = [2, -4, 3, 5, -3, -2, 4, -5, 1, 3, -4, 1];
+  const BASE = NOISE.map((e, i) => { const x = Math.round((i + 1) * 8) / 10; return [x, Math.round(30 + 5 * x + e)]; });
+  const BEFORE = ols(BASE);
+  let sel = 11, val = BASE[11][1], F0 = null;
+  const data = () => BASE.map((q, i) => i === sel ? [q[0], val] : q);
+  const TASKS = [
+    { t: "Vähenda tõusu vähemalt poole võrra.", ok: s => s.m <= BEFORE.m / 2, why: "Serval olev punkt on nagu pika kangi ots: see pöörab kogu sirget." },
+    { t: "Nihuta üht punkti vähemalt 35 punkti võrra nii, et tõus muutuks vähem kui 0,3 võrra.", ok: s => Math.abs(val - BASE[sel][1]) >= 35 && Math.abs(s.m - BEFORE.m) < .3, why: "Keskel olev punkt nihutab sirget veidi üles või alla, aga peaaegu ei pööra seda." },
+    { t: "Vii R² alla 0,40.", ok: s => s.r2 < .4, why: "Ülejäänud 11 punkti on endiselt ilusti reas, aga R² seda enam ei näita. Vaata alati ka joonist." }
+  ].map(t => ({ ...t, done: false }));
+  $("tasks").innerHTML = TASKS.map((t, i) => `<div class="q"><p style="margin:0"><strong id="s${i}">${i + 1}.</strong> ${t.t}</p><p class="fb" id="w${i}" aria-live="polite"></p></div>`).join("");
+  function draw0() {
+    const p = data(), s = ols(p), moved = val !== BASE[sel][1], showLad = $("lad").checked, l = showLad ? lad(p) : null;
+    const F = F0 = chart($("g"), "Hajuvusdiagramm, kus üht punkti saab üles ja alla lohistada");
+    F.line(BEFORE, "#666", true); if (l) F.line(l, BLUE); F.line(s, ORANGE);
+    if (moved) { F.add(`<line x1="${F.x(BASE[sel][0])}" x2="${F.x(BASE[sel][0])}" y1="${F.y(BASE[sel][1])}" y2="${F.y(val)}" stroke="#c2c2c2" stroke-width="2"/>`); F.dot(BASE[sel], false, true); }
+    p.forEach((q, i) => { if (i !== sel) F.dot(q); }); F.dot(p[sel], true); F.done();
+    $("legend").innerHTML = [`<span class="key" style="background:${ORANGE}"></span>praegune sirge (OLS)`, `<span style="letter-spacing:1px">- - -</span> algne sirge`, ...(l ? [`<span class="key" style="background:${BLUE}"></span>absoluutvigade sirge`] : [])].map(t => `<span class="item">${t}</span>`).join("");
+    $("ladnote").hidden = !showLad;
+    $("pi").value = sel + 1; $("pio").textContent = sel + 1 + "."; $("py").value = val; $("pyo").textContent = val;
+    $("cmp").innerHTML = tr("Algsed andmed", BEFORE, true) + tr("Praegu", s, true, ORANGE) + (l ? tr("Absoluutvigade sirge", l, true, BLUE) : "");
+    TASKS.forEach((t, i) => { if (!t.done && t.ok(s)) { t.done = true; $("s" + i).textContent = "✓"; $("w" + i).textContent = "Tehtud! " + t.why; } });
+  }
+  const pick = i => { if (i !== sel) { sel = i; val = BASE[i][1]; } };
+  $("pi").addEventListener("input", e => { pick(+e.target.value - 1); draw0(); });
+  $("py").addEventListener("input", e => { val = +e.target.value; draw0(); });
+  $("reset").onclick = () => { val = BASE[sel][1]; draw0(); };
+  $("lad").onchange = draw0;
+  const near = (ev, touch) => { const b = $("g").getBoundingClientRect(), px = ev.clientX - b.left, py = ev.clientY - b.top, p = data();
+    const d = p.map(q => Math.hypot(F0.x(q[0]) - px, F0.y(q[1]) - py)), i = d.indexOf(Math.min(...d)); return d[i] <= (touch ? 26 : 16) ? i : -1; };
+  $("g").addEventListener("pointermove", e => { if (!e.buttons) $("g").style.cursor = near(e) >= 0 ? "ns-resize" : ""; });
+  /* puuteekraanil: leht keritakse tavaliselt, ainult punktist alustades lohistatakse */
+  $("g").addEventListener("touchstart", e => { if (near(e.touches[0], true) >= 0) e.preventDefault(); }, { passive: false });
+  $("g").addEventListener("pointerdown", ev => {
+    if (ev.button) return; const i = near(ev, ev.pointerType === "touch"); if (i < 0) return;
+    ev.preventDefault(); pick(i); draw0(); $("g").setPointerCapture(ev.pointerId);
+    const mv = e => { if (e.pointerId !== ev.pointerId) return; val = Math.round(clamp(F0.iy(e.clientY - $("g").getBoundingClientRect().top), 0, 100)); draw0(); };
+    const up = e => { if (e.pointerId !== ev.pointerId) return; for (const [n, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) $("g").removeEventListener(n, f); };
+    $("g").addEventListener("pointermove", mv); $("g").addEventListener("pointerup", up); $("g").addEventListener("pointercancel", up);
+  });
+
+  /* ---------- 2. MAE ja RMSE ---------- */
+  const EX = [.6, 1.5, 2.4, 3.3, 4.2, 5.1, 6, 6.9, 7.8, 8.7], LINE = { m: 6, b: 25 }, SIGN = [1, -1, 1, 1, -1, 1, -1, 1, -1, 1], HOT = 2; let err = 5;
+  function bars(el, items, max) {
+    el.innerHTML = items.map(t => `<span>${t.name}</span><span class="track"><i style="width:${t.v / max * 100}%;background:${t.color}"></i></span><span class="num">${t.text}</span>`).join("");
+  }
+  function draw1() {
+    const e = EX.map((_, i) => i === HOT ? err : 5), sq = e.map(v => v * v), sum = a => a.reduce((s, v) => s + v, 0);
+    const mae = sum(e) / 10, rmse = Math.sqrt(sum(sq) / 10), F = chart($("e"), "Kümme punkti, sirge ja vigade ruudud");
+    EX.forEach((x, i) => { const yh = LINE.b + LINE.m * x, y = yh + SIGN[i] * e[i], a = F.y(Math.max(y, yh)), s = Math.abs(F.y(y) - F.y(yh)), X = F.x(x);
+      F.add(`<rect class="sq" clip-path="${F.clip}" x="${SIGN[i] > 0 && i !== HOT ? X - s : X}" y="${a}" width="${s}" height="${s}" fill="${i === HOT ? ORANGE : "#8a8a8a"}" fill-opacity=".18" stroke="${i === HOT ? ORANGE : "#8a8a8a"}"/>`); });
+    F.line(LINE, "#3d3d3d"); EX.forEach((x, i) => F.dot([x, LINE.b + LINE.m * x + SIGN[i] * e[i]], i === HOT)); F.done();
+    $("err").value = err; $("erro").textContent = err + " punkti";
+    bars($("mets"), [{ name: "MAE", v: mae, text: fmt(mae), color: "#8a8a8a" }, { name: "RMSE", v: rmse, text: fmt(rmse), color: "#3d3d3d" }], 20);
+    const s1 = err / sum(e) * 100, s2 = err * err / sum(sq) * 100;
+    bars($("share"), [{ name: "Absoluutvead (MAE)", v: s1, text: Math.round(s1) + "%", color: ORANGE }, { name: "Vigade ruudud (RMSE)", v: s2, text: Math.round(s2) + "%", color: ORANGE }], 100);
+    $("say").textContent = err === 5 ? "Kõik vead on võrdsed, seega on MAE ja RMSE samad." : err < 5 ? "Vead on peaaegu võrdsed, seega on MAE ja RMSE lähedased."
+      : `RMSE on MAE-st ${fmt(rmse / mae)} korda suurem. Mida rohkem üks viga teistest erineb, seda suuremaks läheb nende vahe.`;
+  }
+  $("err").addEventListener("input", e => { err = +e.target.value; draw1(); });
+
+  /* ---------- 3. otsus ---------- */
+  const CASES = [
+    { i: 9, y: 7, t: "Tudeng õppis 8 tundi ja tabeli järgi sai ta 7 punkti. Vaatad tema tööd: paberil on 71 punkti.", a: ["Kustutan tudengi andmetest", "Parandan väärtuse 71-ks", "Jätan 7, sest nii on tabelis"], ok: 1,
+      yes: "Õige. See on sisestusviga ja õige väärtus on teada. Paranda see ja pane muudatus kirja.", no: "Kas tead, mis on õige väärtus? Siis ei pea infot kaotama ega valet arvu alles jätma." },
+    { i: 0, y: 96, t: "Tudeng õppis alla tunni, aga sai 96 punkti. Kontrollid üle: andmed on õiged, ta töötab juba samal erialal.", a: ["Näitan tulemust nii temaga kui ka temata ja selgitan erinevust", "Kustutan, sest ta rikub mudeli", "Muudan tulemuse keskmiseks"], ok: 0,
+      yes: "Õige. Väärtus on päris ja räägib midagi olulist: tulemus ei sõltu ainult õppimisajast. Varasem kogemus võiks olla mudelis uus tunnus.", no: "Andmed on õiged. Mida kaotab lugeja, kui sa selle tudengi vaikselt kõrvaldad või muudad?" },
+    { i: 10, y: 12, t: "Tudeng õppis peaaegu 9 tundi, aga sai 12 punkti. Põhjust sa ei tea.", a: ["Kustutan, sest see on kindlasti viga", "Ei maini seda kellelegi", "Uurin põhjust ja märgin erindi analüüsis ära"], ok: 2,
+      yes: "Õige. Kuni põhjus pole teada, ei saa öelda, kas see on viga või päris tulemus. Aus analüüs ütleb, et erind on olemas ja kui palju see tulemust mõjutab.", no: "Sa ei tea veel põhjust. Mida peaks analüüsi lugeja teadma?" }
+  ];
+  let k = 0;
+  function draw2() {
+    const C = CASES[k], p = BASE.map((q, i) => i === C.i ? [q[0], C.y] : q), rest = p.filter((_, i) => i !== C.i), all = ols(p), wo = ols(rest), off = $("without").checked;
+    for (const x of $("cases").children) x.setAttribute("aria-pressed", +x.dataset.k === k);
+    $("story").textContent = C.t;
+    const F = chart($("c"), "Andmed koos erindiga"); F.line(off ? wo : all, ORANGE); rest.forEach(q => F.dot(q)); F.dot(p[C.i], true, off); F.done();
+    $("ctab").innerHTML = tr("Kõik punktid", all) + tr("Ilma erindita", wo);
+  }
+  function decide() {
+    const C = CASES[k];
+    $("decide").innerHTML = `<div class="row" style="margin:0" role="group" aria-label="Sinu otsus">${C.a.map((t, j) => `<button data-a="${j}" aria-pressed="${C.pick === j}">${t}</button>`).join("")}</div><p class="fb" aria-live="polite">${C.pick === undefined ? "" : C.pick === C.ok ? "✓ " + C.yes : "Mõtle veel. " + C.no}</p>`;
+  }
+  $("cases").addEventListener("click", e => { if (e.target.dataset.k === undefined) return; k = +e.target.dataset.k; $("without").checked = false; draw2(); decide(); });
+  $("without").onchange = draw2;
+  $("decide").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const C = CASES[k]; C.pick = +b.dataset.a;
+    for (const o of $("decide").querySelectorAll("button")) o.setAttribute("aria-pressed", o === b);
+    $("decide").querySelector(".fb").textContent = C.pick === C.ok ? "✓ " + C.yes : "Mõtle veel. " + C.no; });
+
+  /* ---------- küsimused ---------- */
+  const QS = [[
+    { q: "Millise punkti nihutamine muudab tõusu kõige rohkem?", a: ["Keskel asuva", "Vasakul või paremal serval asuva", "Vahet pole"], ok: 1,
+      yes: "Õige. Mida kaugemal on punkt keskmisest õppimisajast, seda tugevamalt see sirget pöörab.", no: "Proovi sama suurt nihet kõigepealt 6. ja siis 12. punktiga." }
+  ], [
+    { q: "Kaks mudelit ennustavad bussi saabumist. Mudel A eksib iga kord 10 minutit. Mudel B eksib üheksal korral 2 ja ühel korral 82 minutit. Kumma RMSE on suurem?", a: ["Mudeli A", "Mudeli B", "Need on võrdsed"], ok: 1,
+      yes: "Õige. Mõlema MAE on 10 minutit, aga RMSE on A-l 10 ja B-l 26. RMSE hoiatab harvade suurte eksimuste eest.", no: "Arvuta mõlema keskmine viga. Seejärel mõtle, mida teeb ruutu võtmine arvuga 82." },
+    { q: "Millal eelistada RMSE-d?", a: ["Kui üks suur viga on palju hullem kui mitu väikest", "Kui andmetes on sisestusvigu", "Alati"], ok: 0,
+      yes: "Õige. Kui kõik eksimused on võrdselt halvad iga ühiku kohta, on MAE lihtsam ja erinditele vähem tundlik.", no: "RMSE annab suurtele vigadele lisakaalu. Millal see on kasulik ja millal segab?" }
+  ]];
+  QS.forEach((list, v) => {
+    const box = $("qs" + v);
+    box.innerHTML = `<h2>Mõtle kaasa</h2>` + list.map((x, i) => `<div class="q"><p id="q${v}${i}">${x.q}</p><div class="row" style="margin:0" role="group" aria-labelledby="q${v}${i}">` +
+      x.a.map((t, j) => `<button data-q="${i}" data-a="${j}" aria-pressed="false">${t}</button>`).join("") + `</div><p class="fb" aria-live="polite"></p></div>`).join("");
+    box.addEventListener("click", e => { const bt = e.target.closest("button"); if (!bt) return; const x = list[bt.dataset.q], q = bt.closest(".q");
+      for (const o of q.querySelectorAll("button")) o.setAttribute("aria-pressed", o === bt);
+      q.querySelector(".fb").textContent = +bt.dataset.a === x.ok ? "✓ " + x.yes : "Veel mitte. " + x.no; });
+  });
+
+  /* ---------- vaated ---------- */
+  const TITLES = ["Riku mudel ära", "Kuidas viga mõõta?", "Mida erindiga teha?"], DRAW = [draw0, draw1, draw2]; let view = 0;
+  function show(v) { view = v; $("title").textContent = TITLES[v]; [0, 1, 2].forEach(i => { $("v" + i).hidden = i !== v; });
+    for (const x of $("tabs").children) x.setAttribute("aria-pressed", +x.dataset.v === v); DRAW[v](); }
+  $("tabs").addEventListener("click", e => { if (e.target.dataset.v) show(+e.target.dataset.v); });
+  decide(); show(Math.max(0, ["", "#vead", "#otsus"].indexOf(location.hash)));
+  let lastW = innerWidth; addEventListener("resize", () => { if (innerWidth !== lastW) { lastW = innerWidth; DRAW[view](); } });
+})();
+</script>
+</body>
+</html>
