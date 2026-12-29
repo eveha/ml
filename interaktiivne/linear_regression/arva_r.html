@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arva ära r</title>
+<!--
+  Iseseisev õppematerjal: ei vaja internetti, teeke ega kontot.
+  Teise või kolmanda vaate avamiseks lisa aadressi lõppu #punktid või #tous
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --ink: #191919; --ink-2: #5c5c5c; --grid: #e7e7e7; --axis: #c2c2c2; --soft: #f5f5f3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0; }
+  h2 { font-size: 16px; margin: 24px 0 4px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  [hidden] { display: none !important; }
+  .top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  button { font: inherit; color: var(--ink); background: var(--surface); cursor: pointer; border: 1px solid #8a8a8a; border-radius: 6px; padding: 7px 14px; min-height: 40px; }
+  button:hover { background: var(--soft); }
+  button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main:hover { background: #3a3a3a; }
+  :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
+  input[type=range] { width: 100%; height: 28px; margin: 0; accent-color: var(--ink); }
+  .three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 24px; margin: 12px 0; }
+  @media (min-width: 660px) { .three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .lab { display: flex; justify-content: space-between; gap: 8px; }
+  .lab output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .read { background: var(--soft); border-radius: 8px; padding: 12px 16px; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: baseline; }
+  .read b { font-size: 24px; line-height: 1.2; }
+  .plot { position: relative; width: 100%; }
+  svg { display: block; user-select: none; -webkit-user-select: none; }
+  svg text { font-size: 13px; fill: var(--ink-2); }
+  .q { border-top: 1px solid var(--grid); padding: 16px 0 8px; }
+  .q p { margin-bottom: 8px; }
+  .q .fb { min-height: 1.5em; margin-top: 8px; }
+  .q button { text-align: left; }
+  .q button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 6px 13px; font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--grid); font-size: 14px; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .small { font-size: 14px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 id="title"></h1>
+    <div class="seg" role="group" aria-label="Vali vaade" id="tabs">
+      <button data-v="0">1. Arva</button><button data-v="1">2. Tee ise</button><button data-v="2">3. Tõus ja r</button>
+    </div>
+  </div>
+
+  <!-- 1 -->
+  <section id="v0">
+    <p>Vaata punkte ja hinda korrelatsioonikordajat r. Märk näitab suunda: kas punktid tõusevad või langevad. Suurus näitab, kui tihedalt on punktid ümber sirge.</p>
+    <p id="round" style="font-weight:600"></p>
+    <div class="plot" id="g" style="max-width:480px"></div>
+    <div style="max-width:480px">
+      <label class="lab" for="guess"><span>Sinu pakkumine: r =</span><output id="guess-o" for="guess"></output></label>
+      <input type="range" id="guess" min="-1" max="1" step="0.01">
+      <div class="lab small"><span>−1 langev sirge</span><span>0 seos puudub</span><span>1 tõusev sirge</span></div>
+    </div>
+    <div class="row"><button class="main" id="check">Kontrolli</button></div>
+    <div aria-live="polite"><p id="fb"></p><div class="plot" id="scale" style="max-width:480px"></div></div>
+    <div id="done" hidden><h2>Kokkuvõte</h2><p id="sum"></p>
+      <div class="scroll"><table><thead><tr><th>Voor</th><th>Sinu r</th><th>Õige r</th><th>Vahe</th><th>Punktid</th></tr></thead><tbody id="hist"></tbody></table></div></div>
+    <p class="small">Vahe kuni 0,05 annab 3 punkti, kuni 0,10 kaks ja kuni 0,20 ühe punkti.</p>
+    <div id="qs0"></div>
+  </section>
+
+  <!-- 2 -->
+  <section id="v1">
+    <p>Klõpsa joonisel, et lisada punkte, ja lohista neid. r muutub kohe. Proovi täita kõik kolm ülesannet.</p>
+    <div class="plot" id="d" style="max-width:480px"></div>
+    <div class="read" style="max-width:480px"><span>r = <b id="r1"></b></span><span id="n1"></span></div>
+    <div class="row"><button id="undo">Võta viimane tagasi</button><button id="clear">Tühjenda</button></div>
+    <h2>Ülesanded</h2>
+    <div id="tasks"></div>
+    <div id="qs1"></div>
+  </section>
+
+  <!-- 3 -->
+  <section id="v2">
+    <p>Kas järsem sirge tähendab tugevamat seost? Muuda tõusu ja seose tugevust eraldi ning vaata, mis joonisel muutub.</p>
+    <div class="plot" id="t" style="max-width:600px"></div>
+    <div class="three" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:600px">
+      <div><label class="lab" for="sm"><span>Tõus, punkti tunni kohta</span><output id="smo" for="sm"></output></label><input type="range" id="sm" min="1" max="5" step="0.1"></div>
+      <div><label class="lab" for="sr"><span>Korrelatsioon r</span><output id="sro" for="sr"></output></label><input type="range" id="sr" min="0.5" max="1" step="0.01"></div>
+    </div>
+    <div class="row"><button id="e1">Lauge, aga tugev seos</button><button id="e2">Järsk, aga nõrgem seos</button></div>
+    <div class="read" style="max-width:600px" aria-live="polite"><span id="say"></span></div>
+    <div id="qs2"></div>
+  </section>
+
+  <p class="small" style="margin-top:24px">Kõik andmed on väljamõeldud.</p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const fmt = (v, d = 2) => { const s = Math.abs(v).toFixed(d); return (v < 0 && +s ? "−" : "") + s.replace(".", ","); };
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+
+  /* ---------- arvutused ---------- */
+  function stats(p) {
+    if (p.length < 2) return { r: NaN };
+    const mx = mean(p.map(q => q[0])), my = mean(p.map(q => q[1]));
+    let xx = 0, yy = 0, xy = 0; for (const [x, y] of p) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); }
+    return { r: xx > 1e-9 && yy > 1e-9 ? xy / Math.sqrt(xx * yy) : NaN, m: xy / xx, b: my - xy / xx * mx, vertical: xx <= 1e-9 };
+  }
+  function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  /* kaks standardiseeritud ja omavahel täpselt korreleerimata tunnust; neist saab teha täpselt soovitud r */
+  function basis(n, rnd) {
+    const g = () => { for (;;) { const v = Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()); if (Math.abs(v) < 2.2) return v; } };
+    const std = a => { const m = mean(a), s = Math.sqrt(mean(a.map(v => (v - m) ** 2))); return a.map(v => (v - m) / s); };
+    const x = std(Array.from({ length: n }, g)), e0 = std(Array.from({ length: n }, g)), c = mean(x.map((v, i) => v * e0[i]));
+    return [x, std(e0.map((v, i) => v - c * x[i]))];
+  }
+
+  /* ---------- joonis ---------- */
+  function chart(w, h, xr, yr, xt, yt, xl, yl) {
+    const P = { l: 44, r: 12, t: 10, b: 42 }, iw = w - P.l - P.r, ih = h - P.t - P.b;
+    const x = v => P.l + (v - xr[0]) / (xr[1] - xr[0]) * iw, y = v => P.t + (yr[1] - v) / (yr[1] - yr[0]) * ih;
+    let g = `<defs><clipPath id="clip${w}x${h}"><rect x="${P.l}" y="${P.t}" width="${iw}" height="${ih}"/></clipPath></defs><rect x="${P.l}" y="${P.t}" width="${iw}" height="${ih}" fill="none" stroke="#e7e7e7"/>`;
+    for (const v of yt) g += `<line x1="${P.l}" x2="${w - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e7e7e7"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    for (const v of xt) g += `<text x="${x(v)}" y="${h - P.b + 18}" text-anchor="middle">${v}</text>`;
+    g += `<text x="${P.l + iw / 2}" y="${h - 5}" text-anchor="middle">${xl}</text><text text-anchor="middle" transform="translate(12 ${P.t + ih / 2}) rotate(-90)">${yl}</text>`;
+    const line = (s, x0, x1) => `<line class="fit" clip-path="url(#clip${w}x${h})" x1="${x(x0)}" x2="${x(x1)}" y1="${y(s.b + s.m * x0)}" y2="${y(s.b + s.m * x1)}" stroke="#f47230" stroke-width="3"/>`;
+    const dots = p => p.map(q => `<circle class="pt" cx="${x(q[0])}" cy="${y(q[1])}" r="5" fill="#3d3d3d" stroke="#fff" stroke-width="1.5"/>`).join("");
+    return { x, y, g, line, dots, ix: p => xr[0] + (p - P.l) / iw * (xr[1] - xr[0]), iy: p => yr[1] - (p - P.t) / ih * (yr[1] - yr[0]) };
+  }
+  const svg = (w, h, label, inner) => `<svg width="${w}" height="${h}" role="img" aria-label="${label}">${inner}</svg>`;
+
+  /* ---------- 1. arvamismäng ---------- */
+  const ROUNDS = 10; let hist = [], cur = [], truth = 0, shown = false;
+  function newRound() {
+    let r; do r = Math.round((Math.random() * 1.96 - .98) * 100) / 100; while (hist.length && Math.abs(r - truth) < .15);
+    truth = r; const [x, e] = basis(50, Math.random); cur = x.map((v, i) => [v, r * v + Math.sqrt(1 - r * r) * e[i]]);
+    shown = false; $("guess").value = 0; $("fb").textContent = ""; $("scale").innerHTML = ""; draw0();
+  }
+  function draw0() {
+    const w = $("g").clientWidth, h = Math.round(w * .8), F = chart(w, h, [-3.6, 3.6], [-3.6, 3.6], [], [], "X", "Y");
+    $("g").innerHTML = svg(w, h, "Hajuvusdiagramm, mille korrelatsiooni tuleb hinnata", F.g + (shown ? F.line(stats(cur), -3.6, 3.6) : "") + F.dots(cur));
+    $("guess-o").textContent = fmt(+$("guess").value); $("guess").disabled = shown;
+    const pts = hist.reduce((s, q) => s + q.p, 0), end = shown && hist.length === ROUNDS;
+    $("round").textContent = `Voor ${shown ? hist.length : hist.length + 1} / ${ROUNDS} · ${pts} punkti`;
+    $("check").textContent = !shown ? "Kontrolli" : end ? "Mängi uuesti" : "Järgmine";
+    $("done").hidden = !end;
+    if (shown) drawScale();
+    if (end) summary(pts);
+  }
+  function drawScale() {
+    const w = $("scale").clientWidth, x = v => 24 + (v + 1) / 2 * (w - 48), g = hist[hist.length - 1].g, tx = v => clamp(x(v), 40, w - 40);
+    $("scale").innerHTML = svg(w, 76, `Sinu pakkumine ${fmt(g)}, õige ${fmt(truth)}`, `<line x1="24" x2="${w - 24}" y1="38" y2="38" stroke="#c2c2c2"/>` +
+      [-1, 0, 1].map(v => `<line x1="${x(v)}" x2="${x(v)}" y1="33" y2="43" stroke="#c2c2c2"/>`).join("") +
+      `<line x1="${x(g)}" x2="${x(truth)}" y1="38" y2="38" stroke="#f47230" stroke-width="3"/><circle cx="${x(g)}" cy="38" r="7" fill="#f47230" stroke="#fff" stroke-width="2"/>
+       <path d="M${x(truth) - 6} 32l12 12m0 -12l-12 12" stroke="#191919" stroke-width="3"/>
+       <text x="${tx(g)}" y="20" text-anchor="middle">sina ${fmt(g)}</text><text x="${tx(truth)}" y="66" text-anchor="middle">õige ${fmt(truth)}</text>`);
+  }
+  function summary(pts) {
+    const err = mean(hist.map(q => Math.abs(q.g - q.r))), sign = hist.filter(q => Math.abs(q.r) > .2 && q.g * q.r < 0).length;
+    const strong = hist.filter(q => Math.abs(q.r) > .2 && q.g * q.r > 0), bias = strong.length ? mean(strong.map(q => Math.abs(q.g) - Math.abs(q.r))) : 0;
+    let t = `Said ${pts} punkti ${ROUNDS * 3}-st. Keskmiselt eksisid ${fmt(err)} võrra. `;
+    t += sign ? "Vaata enne pakkumist alati suunda: mõnel korral läks märk vastupidi." : bias > .05 ? "Kippusid seoseid pidama tugevamaks, kui need tegelikult on." : bias < -.05 ? "Kippusid seoseid pidama nõrgemaks, kui need tegelikult on." : "Sa ei kaldunud süstemaatiliselt üle- ega alahindama.";
+    $("sum").textContent = t;
+    $("hist").innerHTML = hist.map((q, i) => `<tr><td>${i + 1}.</td><td>${fmt(q.g)}</td><td>${fmt(q.r)}</td><td>${fmt(Math.abs(q.g - q.r))}</td><td>${q.p}</td></tr>`).join("");
+  }
+  $("guess").addEventListener("input", () => { $("guess-o").textContent = fmt(+$("guess").value); });
+  $("check").onclick = () => {
+    if (shown) { if (hist.length === ROUNDS) hist = []; newRound(); return; }
+    const g = +$("guess").value, d = Math.round(Math.abs(g - truth) * 100) / 100, p = d <= .05 ? 3 : d <= .1 ? 2 : d <= .2 ? 1 : 0;
+    hist.push({ g, r: truth, p }); shown = true;
+    const a = Math.abs(truth), kind = a < .1 ? "Lineaarset seost peaaegu pole." : `See on ${a < .4 ? "nõrk" : a < .7 ? "keskmine" : "tugev"} ${truth > 0 ? "positiivne" : "negatiivne"} seos.`;
+    $("fb").textContent = `${["Seekord läks mööda.", "Pole paha!", "Väga hea!", "✓ Täpne silm!"][p]} +${p} ${p === 1 ? "punkt" : "punkti"}. ${kind} Sirge seletab ${Math.round(truth * truth * 100)}% Y hajuvusest (R² = r²).`;
+    draw0();
+  };
+
+  /* ---------- 2. tee ise ---------- */
+  let P = [], demo = false, F1 = null;
+  const curve = p => { /* ruutfunktsiooni R²: kas punktid moodustavad selge kaare */
+    const X = p.map(q => [1, q[0] - 5, (q[0] - 5) ** 2]), A = [0, 1, 2].map(i => [...[0, 1, 2].map(j => X.reduce((s, r) => s + r[i] * r[j], 0)), X.reduce((s, r, k) => s + r[i] * p[k][1], 0)]);
+    for (let i = 0; i < 3; i++) { let m = i; for (let j = i + 1; j < 3; j++) if (Math.abs(A[j][i]) > Math.abs(A[m][i])) m = j; [A[i], A[m]] = [A[m], A[i]]; if (Math.abs(A[i][i]) < 1e-9) return 0;
+      for (let j = 0; j < 3; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let c = i; c < 4; c++) A[j][c] -= f * A[i][c]; } }
+    const w = A.map((r, i) => r[3] / r[i]), my = mean(p.map(q => q[1]));
+    const tss = p.reduce((s, q) => s + (q[1] - my) ** 2, 0); return tss < 1e-9 ? 0 : 1 - p.reduce((s, q, k) => s + (q[1] - w[0] - w[1] * X[k][1] - w[2] * X[k][2]) ** 2, 0) / tss; };
+  const TASKS = [
+    { t: "Pane vähemalt 8 punkti nii, et r on 0,90 või suurem.", ok: p => p.length >= 8 && stats(p).r >= .9,
+      ex: [[1, 1.6], [1.9, 2.1], [2.8, 3.6], [3.7, 3.7], [4.6, 5.3], [5.5, 5.4], [6.4, 6.9], [7.3, 7.2], [8.2, 8.7], [9, 8.8]], why: "Punktid on tihedalt ümber tõusva sirge." },
+    { t: "Tee vähemalt 8 punktist selge kaar, mille r on nulli lähedal (−0,10 kuni 0,10).", ok: p => p.length >= 8 && Math.abs(stats(p).r) <= .1 && curve(p) >= .8,
+      ex: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(x => [x, 1.2 + (x - 5) ** 2 * .46]), why: "Seos on ilmselge, kuid mitte lineaarne. r mõõdab ainult lineaarset seost." },
+    { t: "Pane vähemalt 8 punkti nii, et üksainus neist muudab r-i vähemalt 0,50 võrra.", ok: p => { if (p.length < 8) return false; const r = stats(p).r; return p.some((_, i) => Math.abs(r - stats(p.filter((_, j) => j !== i)).r) >= .5); },
+      ex: [[1.2, 2.4], [1.5, 1.3], [2, 2.7], [2.2, 1.6], [2.6, 2.2], [1.8, 2], [2.9, 1.5], [3, 2.6], [9, 9]], why: "Lohista kauget punkti ja vaata, kuidas r hüppab. Üks erind võib luua seose, mida teistes punktides pole." }
+  ].map(t => ({ ...t, done: false }));
+  $("tasks").innerHTML = TASKS.map((t, i) => `<div class="q"><p><strong id="s${i}"></strong> ${t.t}</p><button data-ex="${i}">Näita näidist</button><p class="fb" id="w${i}" aria-live="polite"></p></div>`).join("");
+  function draw1() {
+    const w = $("d").clientWidth, h = Math.round(w * .8); F1 = chart(w, h, [0, 10], [0, 10], [0, 2, 4, 6, 8, 10], [0, 2, 4, 6, 8, 10], "X", "Y");
+    const s = stats(P), has = !Number.isNaN(s.r);
+    $("d").innerHTML = svg(w, h, "Joonis, kuhu saab punkte lisada", F1.g + (P.length > 1 && !s.vertical ? F1.line(s, 0, 10) : "") + F1.dots(P) + (P.length ? "" : `<text x="${w / 2 + 16}" y="${h / 2 - 16}" text-anchor="middle">Klõpsa siia, et lisada punkt</text>`));
+    $("r1").textContent = has ? fmt(s.r) : "–"; $("n1").textContent = has ? `${P.length} punkti` : P.length < 2 ? "Lisa vähemalt kaks punkti." : "r-i ei saa arvutada, sest üks tunnustest ei muutu.";
+    TASKS.forEach((t, i) => { if (!demo && !t.done && t.ok(P)) { t.done = true; $("w" + i).textContent = "✓ Tehtud! " + t.why; } $("s" + i).textContent = `${t.done ? "✓" : i + 1 + "."}`; });
+  }
+  $("tasks").addEventListener("click", e => { const i = e.target.dataset.ex; if (i === undefined) return; P = TASKS[i].ex.map(q => [...q]); demo = true;
+    $("w" + i).textContent = `Näidis on joonisel. ${TASKS[i].why} Vajuta „Tühjenda“ ja proovi ise.`; draw1(); $("d").scrollIntoView({ block: "nearest" }); });
+  $("clear").onclick = () => { P = []; demo = false; TASKS.forEach((t, i) => { if (!t.done) $("w" + i).textContent = ""; }); draw1(); };
+  $("undo").onclick = () => { P.pop(); if (!P.length) demo = false; draw1(); };
+  $("d").style.cssText += "cursor:crosshair;touch-action:none";
+  $("d").addEventListener("pointerdown", ev => {
+    if (ev.button) return; ev.preventDefault();
+    const pos = e => { const b = $("d").getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    const [px, py] = pos(ev), dist = q => Math.hypot(F1.x(q[0]) - px, F1.y(q[1]) - py);
+    let q = P.length ? P.reduce((a, c) => dist(c) < dist(a) ? c : a) : null;
+    if (!q || dist(q) > (ev.pointerType === "touch" ? 22 : 12)) {
+      const x = F1.ix(px), y = F1.iy(py); if (x < 0 || x > 10 || y < 0 || y > 10 || P.length >= 80) return;
+      q = [x, y]; P.push(q);
+    }
+    $("d").setPointerCapture(ev.pointerId); draw1();
+    const mv = e => { if (e.pointerId !== ev.pointerId) return; const [a, b] = pos(e); q[0] = clamp(F1.ix(a), 0, 10); q[1] = clamp(F1.iy(b), 0, 10); draw1(); };
+    const up = e => { if (e.pointerId !== ev.pointerId) return; for (const [n, f] of [["pointermove", mv], ["pointerup", up], ["pointercancel", up]]) $("d").removeEventListener(n, f); };
+    $("d").addEventListener("pointermove", mv); $("d").addEventListener("pointerup", up); $("d").addEventListener("pointercancel", up);
+  });
+
+  /* ---------- 3. tõus ja r ---------- */
+  const [BX, BE] = basis(45, rng(11)); let sm = 3, sr = .8;
+  function draw2() {
+    /* õppimisaeg: keskmine 5 h, standardhälve 2 h; hajuvus sirge ümber valitakse nii, et r on täpselt sr */
+    const noise = sm * 2 * Math.sqrt(1 / (sr * sr) - 1), p = BX.map((v, i) => [5 + 2 * v, 50 + sm * 2 * v + noise * BE[i]]);
+    const w = $("t").clientWidth, h = Math.round(Math.min(400, w * .7)), F = chart(w, h, [0, 10], [0, 100], [0, 2, 4, 6, 8, 10], [0, 20, 40, 60, 80, 100], "Õppimisaeg (tundi)", "Testi tulemus (punkti)");
+    $("t").innerHTML = svg(w, h, `Hajuvusdiagramm: tõus ${fmt(sm, 1)}, r ${fmt(sr)}`, F.g + F.line(stats(p), 0, 10) + F.dots(p));
+    $("sm").value = sm; $("sr").value = sr; $("smo").textContent = fmt(sm, 1); $("sro").textContent = fmt(sr);
+    $("say").textContent = `Tõus ütleb: iga lisatund tähendab keskmiselt ${fmt(sm, 1)} punkti rohkem. r ütleb, kui kindlalt punktid sirget järgivad: sirge seletab ${Math.round(sr * sr * 100)}% tulemuste hajuvusest.`;
+  }
+  $("sm").addEventListener("input", e => { sm = +e.target.value; draw2(); });
+  $("sr").addEventListener("input", e => { sr = +e.target.value; draw2(); });
+  $("e1").onclick = () => { sm = 1; sr = .97; draw2(); };
+  $("e2").onclick = () => { sm = 5; sr = .55; draw2(); };
+
+  /* ---------- küsimused ---------- */
+  const QS = [[
+    { q: "Kumb seos on tugevam: r = −0,9 või r = 0,6?", a: ["r = 0,6, sest see on suurem arv", "r = −0,9, sest see on nullist kaugemal"], ok: 1,
+      yes: "Õige. Tugevust näitab |r|. Miinusmärk ütleb ainult, et ühe tunnuse kasvades teine kahaneb.", no: "Märk näitab suunda. Mis näitab tugevust?" }
+  ], [
+    { q: "Kahe tunnuse r on 0. Mida saab sellest järeldada?", a: ["Tunnuste vahel ei ole mingit seost", "Tunnuste vahel ei ole lineaarset seost", "Andmetes on viga"], ok: 1,
+      yes: "Õige. Seos võib olla näiteks kaarekujuline, nagu teises ülesandes. Seepärast vaata alati ka joonist.", no: "Vaata teise ülesande näidist: mis on seal r ja kas punktidel on muster?" }
+  ], [
+    { q: "Müük on eurodes. Arvutad selle ümber sentidesse. Mis juhtub?", a: ["Tõus muutub 100 korda suuremaks, r jääb samaks", "Mõlemad muutuvad 100 korda suuremaks", "Kumbki ei muutu"], ok: 0,
+      yes: "Õige. Tõus sõltub mõõtühikutest, r mitte. Seepärast ei saa tõusu suurusest seose tugevust välja lugeda.", no: "r on alati −1 ja 1 vahel. Kas see saab 100 korda kasvada? Ja mis ühikus on tõus?" },
+    { q: "Jäätise müügi ja uppumiste vahel on tugev positiivne korrelatsioon. Mida see tähendab?", a: ["Jäätis põhjustab uppumisi", "Need kasvavad koos, põhjus võib olla mujal", "Andmed on kindlasti valed"], ok: 1,
+      yes: "Õige. Mõlemad kasvavad sooja ilmaga. Ka väga suur r ei tõesta põhjust.", no: "Mis võiks mõlemat korraga mõjutada?" }
+  ]];
+  QS.forEach((list, v) => {
+    const box = $("qs" + v);
+    box.innerHTML = `<h2>Mõtle kaasa</h2>` + list.map((x, i) => `<div class="q"><p id="q${v}${i}">${x.q}</p><div class="row" style="margin:0" role="group" aria-labelledby="q${v}${i}">` +
+      x.a.map((t, j) => `<button data-q="${i}" data-a="${j}" aria-pressed="false">${t}</button>`).join("") + `</div><p class="fb" aria-live="polite"></p></div>`).join("");
+    box.addEventListener("click", e => { const bt = e.target.closest("button"); if (!bt) return; const x = list[bt.dataset.q], q = bt.closest(".q");
+      for (const o of q.querySelectorAll("button")) o.setAttribute("aria-pressed", o === bt);
+      q.querySelector(".fb").textContent = +bt.dataset.a === x.ok ? "✓ " + x.yes : "Veel mitte. " + x.no; });
+  });
+
+  /* ---------- vaated ---------- */
+  const TITLES = ["Arva ära r", "Tee ise korrelatsioon", "Tõus ei ole tugevus"], DRAW = [draw0, draw1, draw2]; let view = 0;
+  function show(v) { view = v; $("title").textContent = TITLES[v]; [0, 1, 2].forEach(i => { $("v" + i).hidden = i !== v; });
+    for (const x of $("tabs").children) x.setAttribute("aria-pressed", +x.dataset.v === v); DRAW[v](); }
+  $("tabs").addEventListener("click", e => { if (e.target.dataset.v) show(+e.target.dataset.v); });
+  newRound(); show(Math.max(0, ["", "#punktid", "#tous"].indexOf(location.hash)));
+  let lastW = innerWidth; addEventListener("resize", () => { if (innerWidth !== lastW) { lastW = innerWidth; DRAW[view](); } });
+})();
+</script>
+</body>
+</html>
