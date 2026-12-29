@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reklaamieelarve</title>
+<!--
+  Iseseisev õppematerjal: ei vaja internetti, teeke ega kontot.
+  Teise või kolmanda vaate avamiseks lisa aadressi lõppu #kanalid või #mudel
+  Andmed: Advertising.csv, An Introduction to Statistical Learning (statlearning.com)
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --ink: #191919; --ink-2: #5c5c5c; --grid: #e7e7e7; --axis: #c2c2c2; --soft: #f5f5f3;
+    --tv: #257de0; --radio: #f47230; --news: #00b894; --base: #9a9a9a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0; }
+  h2 { font-size: 16px; margin: 24px 0 4px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  [hidden] { display: none !important; }
+  .top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  button { font: inherit; color: var(--ink); background: var(--surface); cursor: pointer; border: 1px solid #8a8a8a; border-radius: 6px; padding: 7px 14px; min-height: 40px; }
+  button:hover { background: var(--soft); }
+  button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main:hover { background: #3a3a3a; }
+  :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
+  .row label { display: inline-flex; gap: 8px; align-items: center; min-height: 40px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+  input[type=range] { width: 100%; height: 28px; margin: 0; accent-color: var(--ink); }
+  .three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 24px; margin: 12px 0; }
+  @media (min-width: 660px) { .three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .lab { display: flex; justify-content: space-between; gap: 8px; }
+  .lab output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; }
+  .read { background: var(--soft); border-radius: 8px; padding: 12px 16px; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: baseline; }
+  .read b { font-size: 24px; line-height: 1.2; }
+  .bars { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content; gap: 8px 12px; align-items: center; max-width: 640px; margin: 8px 0 12px; }
+  .bars .track { position: relative; height: 18px; border-left: 1px solid var(--axis); }
+  .bars .track i { display: block; height: 18px; border-radius: 0 4px 4px 0; }
+  .bars .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .plot { position: relative; width: 100%; }
+  svg { display: block; user-select: none; -webkit-user-select: none; }
+  svg text { font-size: 13px; fill: var(--ink-2); }
+  .q { border-top: 1px solid var(--grid); padding: 16px 0 8px; }
+  .q p { margin-bottom: 8px; }
+  .q .fb { min-height: 1.5em; margin-top: 8px; }
+  .q button { text-align: left; }
+  .q button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 6px 13px; font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--grid); font-size: 14px; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .small { font-size: 14px; color: var(--ink-2); }
+  #tip { position: fixed; pointer-events: none; background: #fff; border: 1px solid var(--axis); border-radius: 6px; padding: 6px 10px; font-size: 13px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,.12); z-index: 5; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 id="title"></h1>
+    <div class="seg" role="group" aria-label="Vali vaade" id="tabs">
+      <button data-v="0">1. Eelarve</button><button data-v="1">2. Kanalid</button><button data-v="2">3. Mudel</button>
+    </div>
+  </div>
+
+  <!-- 1 -->
+  <section id="v0">
+    <p>Oled reklaamijuht. Jaga raha kolme kanali vahel ja käivita kampaania. Mudel ennustab müüki, aga selle valemit sa veel ei näe. Proovi katsetades välja selgitada, milline kanal annab raha eest kõige rohkem.</p>
+    <div class="row"><span id="bl">Eelarve (tuhat $):</span>
+      <div class="seg" role="group" aria-labelledby="bl" id="budget"><button data-b="40">40</button><button data-b="120">120</button><button data-b="300">300</button></div></div>
+    <div class="three" id="alloc"></div>
+    <p id="left" aria-live="polite"></p>
+    <div class="row">
+      <button class="main" id="run">Käivita kampaania</button>
+      <button id="reveal">Ava mudel</button>
+    </div>
+    <div class="read" aria-live="polite"><span>Ennustatud müük <b id="sales">–</b></span><span id="score">Kampaania pole veel käivitatud.</span></div>
+    <div id="log-box" hidden>
+      <h2>Sinu katsed</h2>
+      <p class="small">Vihje: kanali mõju näed kõige selgemalt siis, kui muudad korraga ainult ühte kanalit.</p>
+      <div class="scroll"><table><thead><tr><th>Katse</th><th>TV</th><th>Raadio</th><th>Ajaleht</th><th>Müük (tuhat tk)</th></tr></thead><tbody id="log"></tbody></table></div>
+    </div>
+    <div id="open" hidden>
+      <h2>Mudel sinu jaotuse taga</h2>
+      <p id="eq0"></p>
+      <div class="bars" id="contrib"></div>
+      <p id="best"></p>
+      <button id="use-best">Sea parim jaotus</button>
+      <div id="qs0"></div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="v1">
+    <p>Kõik kolm joonist näitavad sama mudelit, igaüks ühe kanali vaatest. Muuda üht kanalit ja jälgi, mis juhtub teiste kanalite sirgetega: kas muutub nende kõrgus või kalle?</p>
+    <div class="three" id="panels"></div>
+    <p class="small">Katkendjoon: ennustus siis, kui teistele kanalitele raha ei kulu. Sirge lõpeb seal, kus lõpevad andmed: suuremaid eelarveid polnud ühelgi turul.</p>
+    <div class="read"><span>Ennustatud müük <b id="sales1"></b></span><span id="eq1"></span></div>
+    <div id="qs1"></div>
+  </section>
+
+  <!-- 3 -->
+  <section id="v2">
+    <p>Nüüd ehitad mudeli ise. Vali kanalid, mida mudel tohib kasutada, ja vaata, kuidas kordajad muutuvad. Alusta ainult ajalehest ja lisa siis raadio.</p>
+    <div class="row" id="pick" role="group" aria-label="Mudelis kasutatavad kanalid"></div>
+    <div class="read"><span>R² <b id="r2"></b></span><span id="r2t"></span></div>
+    <h2>Mida annab lisatuhat dollarit?</h2>
+    <p class="small">Kordaja: mitu tükki suurem on ennustatud müük, kui teised mudelis olevad kanalid ei muutu.</p>
+    <div class="bars" id="coefs"></div>
+    <h2>Ennustus ja tegelikkus</h2>
+    <p class="small">Iga punkt on üks 200 turust. Mida lähemal on punktid katkendjoonele, seda täpsem on mudel.</p>
+    <div class="plot" id="fit" style="max-width:520px"></div>
+    <h2>Proovitud mudelid</h2>
+    <div class="scroll"><table><thead><tr><th>Kanalid mudelis</th><th>TV</th><th>Raadio</th><th>Ajaleht</th><th>R²</th></tr></thead><tbody id="models"></tbody></table></div>
+    <div id="qs2"></div>
+  </section>
+
+  <p class="small" style="margin-top:24px">Andmed: 200 turu reklaamikulud (tuhat $) ja müük (tuhat tk), Advertising andmestik raamatust „An Introduction to Statistical Learning“. Mudel kirjeldab seost, mitte põhjust: päris kampaania ei pruugi anda täpselt sellist tulemust.</p>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const DATA = [[230.1,37.8,69.2,22.1],[44.5,39.3,45.1,10.4],[17.2,45.9,69.3,9.3],[151.5,41.3,58.5,18.5],[180.8,10.8,58.4,12.9],[8.7,48.9,75,7.2],[57.5,32.8,23.5,11.8],[120.2,19.6,11.6,13.2],[8.6,2.1,1,4.8],[199.8,2.6,21.2,10.6],[66.1,5.8,24.2,8.6],[214.7,24,4,17.4],[23.8,35.1,65.9,9.2],[97.5,7.6,7.2,9.7],[204.1,32.9,46,19],[195.4,47.7,52.9,22.4],[67.8,36.6,114,12.5],[281.4,39.6,55.8,24.4],[69.2,20.5,18.3,11.3],[147.3,23.9,19.1,14.6],[218.4,27.7,53.4,18],[237.4,5.1,23.5,12.5],[13.2,15.9,49.6,5.6],[228.3,16.9,26.2,15.5],[62.3,12.6,18.3,9.7],[262.9,3.5,19.5,12],[142.9,29.3,12.6,15],[240.1,16.7,22.9,15.9],[248.8,27.1,22.9,18.9],[70.6,16,40.8,10.5],[292.9,28.3,43.2,21.4],[112.9,17.4,38.6,11.9],[97.2,1.5,30,9.6],[265.6,20,0.3,17.4],[95.7,1.4,7.4,9.5],[290.7,4.1,8.5,12.8],[266.9,43.8,5,25.4],[74.7,49.4,45.7,14.7],[43.1,26.7,35.1,10.1],[228,37.7,32,21.5],[202.5,22.3,31.6,16.6],[177,33.4,38.7,17.1],[293.6,27.7,1.8,20.7],[206.9,8.4,26.4,12.9],[25.1,25.7,43.3,8.5],[175.1,22.5,31.5,14.9],[89.7,9.9,35.7,10.6],[239.9,41.5,18.5,23.2],[227.2,15.8,49.9,14.8],[66.9,11.7,36.8,9.7],[199.8,3.1,34.6,11.4],[100.4,9.6,3.6,10.7],[216.4,41.7,39.6,22.6],[182.6,46.2,58.7,21.2],[262.7,28.8,15.9,20.2],[198.9,49.4,60,23.7],[7.3,28.1,41.4,5.5],[136.2,19.2,16.6,13.2],[210.8,49.6,37.7,23.8],[210.7,29.5,9.3,18.4],[53.5,2,21.4,8.1],[261.3,42.7,54.7,24.2],[239.3,15.5,27.3,15.7],[102.7,29.6,8.4,14],[131.1,42.8,28.9,18],[69,9.3,0.9,9.3],[31.5,24.6,2.2,9.5],[139.3,14.5,10.2,13.4],[237.4,27.5,11,18.9],[216.8,43.9,27.2,22.3],[199.1,30.6,38.7,18.3],[109.8,14.3,31.7,12.4],[26.8,33,19.3,8.8],[129.4,5.7,31.3,11],[213.4,24.6,13.1,17],[16.9,43.7,89.4,8.7],[27.5,1.6,20.7,6.9],[120.5,28.5,14.2,14.2],[5.4,29.9,9.4,5.3],[116,7.7,23.1,11],[76.4,26.7,22.3,11.8],[239.8,4.1,36.9,12.3],[75.3,20.3,32.5,11.3],[68.4,44.5,35.6,13.6],[213.5,43,33.8,21.7],[193.2,18.4,65.7,15.2],[76.3,27.5,16,12],[110.7,40.6,63.2,16],[88.3,25.5,73.4,12.9],[109.8,47.8,51.4,16.7],[134.3,4.9,9.3,11.2],[28.6,1.5,33,7.3],[217.7,33.5,59,19.4],[250.9,36.5,72.3,22.2],[107.4,14,10.9,11.5],[163.3,31.6,52.9,16.9],[197.6,3.5,5.9,11.7],[184.9,21,22,15.5],[289.7,42.3,51.2,25.4],[135.2,41.7,45.9,17.2],[222.4,4.3,49.8,11.7],[296.4,36.3,100.9,23.8],[280.2,10.1,21.4,14.8],[187.9,17.2,17.9,14.7],[238.2,34.3,5.3,20.7],[137.9,46.4,59,19.2],[25,11,29.7,7.2],[90.4,0.3,23.2,8.7],[13.1,0.4,25.6,5.3],[255.4,26.9,5.5,19.8],[225.8,8.2,56.5,13.4],[241.7,38,23.2,21.8],[175.7,15.4,2.4,14.1],[209.6,20.6,10.7,15.9],[78.2,46.8,34.5,14.6],[75.1,35,52.7,12.6],[139.2,14.3,25.6,12.2],[76.4,0.8,14.8,9.4],[125.7,36.9,79.2,15.9],[19.4,16,22.3,6.6],[141.3,26.8,46.2,15.5],[18.8,21.7,50.4,7],[224,2.4,15.6,11.6],[123.1,34.6,12.4,15.2],[229.5,32.3,74.2,19.7],[87.2,11.8,25.9,10.6],[7.8,38.9,50.6,6.6],[80.2,0,9.2,8.8],[220.3,49,3.2,24.7],[59.6,12,43.1,9.7],[0.7,39.6,8.7,1.6],[265.2,2.9,43,12.7],[8.4,27.2,2.1,5.7],[219.8,33.5,45.1,19.6],[36.9,38.6,65.6,10.8],[48.3,47,8.5,11.6],[25.6,39,9.3,9.5],[273.7,28.9,59.7,20.8],[43,25.9,20.5,9.6],[184.9,43.9,1.7,20.7],[73.4,17,12.9,10.9],[193.7,35.4,75.6,19.2],[220.5,33.2,37.9,20.1],[104.6,5.7,34.4,10.4],[96.2,14.8,38.9,11.4],[140.3,1.9,9,10.3],[240.1,7.3,8.7,13.2],[243.2,49,44.3,25.4],[38,40.3,11.9,10.9],[44.7,25.8,20.6,10.1],[280.7,13.9,37,16.1],[121,8.4,48.7,11.6],[197.6,23.3,14.2,16.6],[171.3,39.7,37.7,19],[187.8,21.1,9.5,15.6],[4.1,11.6,5.7,3.2],[93.9,43.5,50.5,15.3],[149.8,1.3,24.3,10.1],[11.7,36.9,45.2,7.3],[131.7,18.4,34.6,12.9],[172.5,18.1,30.7,14.4],[85.7,35.8,49.3,13.3],[188.4,18.1,25.6,14.9],[163.5,36.8,7.4,18],[117.2,14.7,5.4,11.9],[234.5,3.4,84.8,11.9],[17.9,37.6,21.6,8],[206.8,5.2,19.4,12.2],[215.4,23.6,57.6,17.1],[284.3,10.6,6.4,15],[50,11.6,18.4,8.4],[164.5,20.9,47.4,14.5],[19.6,20.1,17,7.6],[168.4,7.1,12.8,11.7],[222.4,3.4,13.1,11.5],[276.9,48.9,41.8,27],[248.4,30.2,20.3,20.2],[170.2,7.8,35.2,11.7],[276.7,2.3,23.7,11.8],[165.6,10,17.6,12.6],[156.6,2.6,8.3,10.5],[218.5,5.4,27.4,12.2],[56.2,5.7,29.7,8.7],[287.6,43,71.8,26.2],[253.8,21.3,30,17.6],[205,45.1,19.6,22.6],[139.5,2.1,26.6,10.3],[191.1,28.7,18.2,17.3],[286,13.9,3.7,15.9],[18.7,12.1,23.4,6.7],[39.5,41.1,5.8,10.8],[75.5,10.8,6,9.9],[17.2,4.1,31.6,5.9],[166.8,42,3.6,19.6],[149.7,35.6,6,17.3],[38.2,3.7,13.8,7.6],[94.2,4.9,8.1,9.7],[177,9.3,6.4,12.8],[283.6,42,66.2,25.5],[232.1,8.6,8.7,13.4]]; /* [TV, raadio, ajaleht, müük] */
+  const CH = [
+    { name: "TV", max: 296, color: "var(--tv)" },
+    { name: "Raadio", max: 49, color: "var(--radio)" },
+    { name: "Ajaleht", max: 114, color: "var(--news)" }
+  ];
+  const $ = id => document.getElementById(id);
+  const fmt = (v, d = 1) => { const s = Math.abs(v).toFixed(d); return (v < 0 && +s ? "−" : "") + s.replace(".", ","); };
+  const signed = (v, d) => (+Math.abs(v).toFixed(d) === 0 ? "" : v > 0 ? "+" : "") + fmt(v, d);
+  const key = i => `<span class="key" style="background:${CH[i].color}"></span>`;
+
+  /* ---------- vähimruutude meetod: normaalvõrrandid ja Gaussi elimineerimine ---------- */
+  function ols(use) {
+    const k = use.length + 1, A = Array.from({ length: k }, () => Array(k + 1).fill(0));
+    for (const r of DATA) { const x = [1, ...use.map(i => r[i])];
+      for (let i = 0; i < k; i++) { for (let j = 0; j < k; j++) A[i][j] += x[i] * x[j]; A[i][k] += x[i] * r[3]; } }
+    for (let i = 0; i < k; i++) {
+      let p = i; for (let j = i + 1; j < k; j++) if (Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j;
+      [A[i], A[p]] = [A[p], A[i]];
+      for (let j = 0; j < k; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let c = i; c <= k; c++) A[j][c] -= f * A[i][c]; }
+    }
+    const w = A.map((r, i) => r[k] / r[i]), coef = [null, null, null];
+    use.forEach((c, i) => { coef[c] = w[i + 1]; });
+    const pred = r => w[0] + use.reduce((s, c) => s + coef[c] * r[c], 0);
+    const my = DATA.reduce((s, r) => s + r[3], 0) / DATA.length;
+    const rss = DATA.reduce((s, r) => s + (r[3] - pred(r)) ** 2, 0), tss = DATA.reduce((s, r) => s + (r[3] - my) ** 2, 0);
+    return { b0: w[0], coef, pred, r2: Math.max(0, 1 - rss / tss) };
+  }
+  const FULL = ols([0, 1, 2]);
+  const eq = `müük = ${fmt(FULL.b0, 2)}` + CH.map((c, i) => ` ${FULL.coef[i] < 0 ? "−" : "+"} ${fmt(Math.abs(FULL.coef[i]), 3)} · ${c.name === "TV" ? "TV" : c.name.toLowerCase()}`).join("");
+
+  function slider(id, i, label) {
+    return `<div><label class="lab" for="${id}${i}"><span>${key(i)}${label || CH[i].name}</span><output id="${id}o${i}" for="${id}${i}"></output></label>
+      <input type="range" id="${id}${i}" min="0" max="${CH[i].max}" step="1"></div>`;
+  }
+  function bars(el, items, max, unit) {
+    el.innerHTML = items.map(t => `<span><span class="key" style="background:${t.color}"></span>${t.name}</span><span class="track"><i style="width:${Math.max(0, t.v) / max * 100}%;background:${t.color}"></i></span><span class="num">${t.text}${unit}</span>`).join("");
+  }
+
+  /* ---------- 1. eelarve ---------- */
+  let budget = 120, a = [0, 0, 0], open = false, fresh = false; const logs = { 40: [], 120: [], 300: [] };
+  $("alloc").innerHTML = CH.map((c, i) => slider("a", i, `${c.name} <span class="small">(kuni ${c.max})</span>`)).join("");
+  function bestSplit(total) { /* raha läheb järjest kanalisse, mille kordaja on suurim */
+    const out = [0, 0, 0]; let rest = total;
+    for (const i of [0, 1, 2].filter(i => FULL.coef[i] > 0).sort((p, q) => FULL.coef[q] - FULL.coef[p])) { out[i] = Math.min(rest, CH[i].max); rest -= out[i]; }
+    return out;
+  }
+  function draw0() {
+    const left = budget - a[0] - a[1] - a[2], s = FULL.pred(a), bs = bestSplit(budget), top = FULL.pred(bs);
+    CH.forEach((c, i) => { $("a" + i).value = a[i]; $("ao" + i).textContent = a[i]; });
+    $("left").innerHTML = left ? `Jagamata on <strong>${left}</strong> tuhat $.` : "Kogu eelarve on jagatud.";
+    for (const x of $("budget").children) x.setAttribute("aria-pressed", +x.dataset.b === budget);
+    const live = open || fresh;
+    $("sales").textContent = live ? fmt(s) + " tuhat tk" : "–";
+    const pct = Math.max(0, Math.min(100, Math.round((s - FULL.b0) / (top - FULL.b0) * 100)));
+    $("score").textContent = !live ? (logs[budget].length ? "Jaotus on muutunud. Käivita kampaania uuesti." : "Kampaania pole veel käivitatud.")
+      : top - s < 0.05 ? "✓ Suurepärane, paremat jaotust selle eelarvega ei ole!"
+      : `Reklaam tõi ${pct}% suurimast võimalikust lisamüügist.`;
+    $("log-box").hidden = !logs[budget].length;
+    $("log").innerHTML = logs[budget].map((r, n) => `<tr><td>${n + 1}.</td>${r.map(v => `<td>${v}</td>`).join("")}<td>${fmt(FULL.pred(r))}</td></tr>`).reverse().join("");
+    $("open").hidden = !open; $("reveal").textContent = open ? "Peida mudel" : "Ava mudel";
+    if (open) {
+      $("eq0").textContent = eq;
+      const it = [{ name: "Vabaliige", v: FULL.b0, text: fmt(FULL.b0, 2), color: "var(--base)" }, ...CH.map((c, i) => ({ name: c.name, color: c.color, v: FULL.coef[i] * a[i], text: signed(FULL.coef[i] * a[i], 2) }))];
+      bars($("contrib"), it, 15, "");
+      $("best").textContent = `Selle eelarvega on parim jaotus: TV ${bs[0]}, raadio ${bs[1]}, ajaleht ${bs[2]}. Ennustatud müük on siis ${fmt(top)} tuhat tk.`;
+    }
+  }
+  $("alloc").addEventListener("input", e => { const i = +e.target.id.slice(1), rest = budget - a.reduce((s, v, j) => s + (j === i ? 0 : v), 0);
+    a[i] = Math.min(+e.target.value, rest); fresh = false; draw0(); });
+  $("budget").addEventListener("click", e => { if (!e.target.dataset.b) return; budget = +e.target.dataset.b; a = [0, 0, 0]; fresh = false; draw0(); });
+  $("run").onclick = () => { const L = logs[budget], z = L[L.length - 1]; if (!z || z.join() !== a.join()) L.push([...a]); fresh = true; draw0(); };
+  $("reveal").onclick = () => { open = !open; draw0(); };
+  $("use-best").onclick = () => { a = bestSplit(budget); draw0(); };
+
+  /* ---------- joonise abid ---------- */
+  function chart(w, h, xr, yr, xt, yt, xl, yl) {
+    const P = { l: 44, r: 12, t: 10, b: 42 }, iw = w - P.l - P.r, ih = h - P.t - P.b;
+    const x = v => P.l + (v - xr[0]) / (xr[1] - xr[0]) * iw, y = v => P.t + (yr[1] - v) / (yr[1] - yr[0]) * ih;
+    let g = "";
+    for (const v of yt) g += `<line x1="${P.l}" x2="${w - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? "#e7e7e7" : "#c2c2c2"}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    for (const v of xt) g += `<text x="${x(v)}" y="${h - P.b + 18}" text-anchor="middle">${v}</text>`;
+    g += `<text x="${P.l + iw / 2}" y="${h - 5}" text-anchor="middle">${xl}</text><text text-anchor="middle" transform="translate(12 ${P.t + ih / 2}) rotate(-90)">${yl}</text>`;
+    return { x, y, g };
+  }
+
+  /* ---------- 2. kanalid ---------- */
+  let c1 = [100, 10, 20];
+  $("panels").innerHTML = CH.map((c, i) => `<div><div class="plot" id="p${i}"></div>${slider("c", i)}<div class="small" id="d${i}"></div></div>`).join("");
+  function draw1() {
+    const s = FULL.pred(c1);
+    CH.forEach((c, i) => {
+      const w = $("p" + i).clientWidth, h = 230, F = chart(w, h, [0, 300], [0, 30], [0, 100, 200, 300], [0, 10, 20, 30], `${c.name} (tuhat $)`, "Müük (tuhat tk)");
+      const rest = s - FULL.coef[i] * c1[i], at = v => rest + FULL.coef[i] * v, g0 = v => FULL.b0 + FULL.coef[i] * v;
+      $("p" + i).innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="${c.name}: ennustatud müük sõltuvalt eelarvest, kui teised kanalid ei muutu">${F.g}
+        <line x1="${F.x(0)}" x2="${F.x(c.max)}" y1="${F.y(g0(0))}" y2="${F.y(g0(c.max))}" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <line class="ch" x1="${F.x(0)}" x2="${F.x(c.max)}" y1="${F.y(at(0))}" y2="${F.y(at(c.max))}" style="stroke:${c.color}" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="${F.x(c1[i])}" cy="${F.y(s)}" r="7" style="fill:${c.color}" stroke="#fff" stroke-width="2"/></svg>`;
+      $("c" + i).value = c1[i]; $("co" + i).textContent = c1[i];
+      $("d" + i).textContent = `+10 tuhat $ muudab ennustust ${signed(FULL.coef[i] * 10, 1)} tuhat tk`;
+    });
+    $("sales1").textContent = fmt(s) + " tuhat tk"; $("eq1").textContent = eq;
+  }
+  $("panels").addEventListener("input", e => { c1[+e.target.id.slice(1)] = +e.target.value; draw1(); });
+
+  /* ---------- 3. mudel ---------- */
+  let use = [2], F2 = null, M2 = null; const tried = [];
+  $("pick").innerHTML = CH.map((c, i) => `<label><input type="checkbox" data-c="${i}"${use.includes(i) ? " checked" : ""}>${key(i)}${c.name}</label>`).join("");
+  function draw2() {
+    const M = M2 = ols(use), id = use.join();
+    if (!tried.some(t => t.id === id)) tried.push({ id, M, use: [...use] });
+    $("r2").textContent = fmt(M.r2, 2);
+    $("r2t").textContent = use.length ? `Mudel seletab ${Math.round(M.r2 * 100)}% müügi hajuvusest.` : "Ilma tunnusteta ennustab mudel kõigile keskmist müüki.";
+    bars($("coefs"), CH.map((c, i) => ({ name: c.name, color: c.color, v: M.coef[i] || 0, text: M.coef[i] === null ? "pole mudelis" : signed(M.coef[i] * 1000, 0) + " tk" })), .21, "");
+    const w = Math.min(520, $("fit").clientWidth), h = Math.round(Math.min(400, w * .8));
+    const F = F2 = chart(w, h, [0, 30], [0, 30], [0, 10, 20, 30], [0, 10, 20, 30], "Ennustatud müük (tuhat tk)", "Tegelik müük (tuhat tk)");
+    $("fit").innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="Ennustatud ja tegelik müük 200 turul">${F.g}
+      <line x1="${F.x(0)}" y1="${F.y(0)}" x2="${F.x(30)}" y2="${F.y(30)}" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>
+      ${DATA.map(r => `<circle cx="${F.x(M.pred(r)).toFixed(1)}" cy="${F.y(r[3]).toFixed(1)}" r="4" fill="#3d3d3d" fill-opacity=".65" stroke="#fff"/>`).join("")}</svg>`;
+    $("models").innerHTML = tried.map(t => `<tr${t.id === id ? ' style="font-weight:600"' : ""}><td>${t.use.length ? t.use.map(i => CH[i].name).join(" + ") : "mitte ühtegi"}</td>${t.M.coef.map(v => `<td>${v === null ? "–" : fmt(v, 3)}</td>`).join("")}<td>${fmt(t.M.r2, 2)}</td></tr>`).join("");
+  }
+  $("pick").addEventListener("change", () => { use = [...$("pick").querySelectorAll("input")].filter(x => x.checked).map(x => +x.dataset.c); draw2(); });
+  $("fit").addEventListener("pointermove", e => {
+    const r = $("fit").getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, tip = $("tip");
+    const d = q => Math.hypot(F2.x(M2.pred(q)) - px, F2.y(q[3]) - py), q = DATA.reduce((p, c) => d(c) < d(p) ? c : p);
+    tip.hidden = d(q) > 14; if (tip.hidden) return;
+    tip.innerHTML = `TV ${fmt(q[0])}, raadio ${fmt(q[1])}, ajaleht ${fmt(q[2])}<br>Tegelik müük ${fmt(q[3])}, ennustus ${fmt(M2.pred(q))}`;
+    tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + "px";
+  });
+  $("fit").addEventListener("pointerleave", () => { $("tip").hidden = true; });
+
+  /* ---------- küsimused ---------- */
+  const QS = [[
+    { q: "Raadio kordaja on suurim. Miks ei luba mäng raadiole rohkem kui 49 tuhat $ kulutada?", a: ["Raadioreklaam on liiga kallis", "Andmetes polnud suuremaid raadioeelarveid", "Ajaleht vajab ka raha"], ok: 1,
+      yes: "Õige. Mudel õppis ainult eelarvetest, mida ta nägi. Väljaspool seda vahemikku ei tea me, kas seos on sama.",
+      no: "Mõtle, milliste andmete põhjal mudel õppis ja mida ta suuremate summade kohta teada saab." }
+  ], [
+    { q: "Suurendad raadio eelarvet. Mis juhtub TV sirgega?", a: ["See muutub järsemaks", "See nihkub üles, kalle jääb samaks", "Midagi ei muutu"], ok: 1,
+      yes: "Õige. Raadio lisab ennustusele oma osa, aga TV kordaja ehk sirge kalle jääb samaks.",
+      no: "Proovi järele: liiguta raadio liugurit ja võrdle TV sirget katkendjoonega." },
+    { q: "TV kordaja on 0,046. Mida see tähendab?", a: ["TV annab 4,6% müügist", "TV-l on müügiga nõrk seos", "Lisatuhat dollarit TV-le tõstab ennustust 46 tüki võrra, kui teised kanalid ei muutu"], ok: 2,
+      yes: "Õige. Müük on tuhandetes tükkides, seega 0,046 tuhat on 46 tükki. Oluline on lisada „kui teised kanalid ei muutu“.",
+      no: "Kordaja ühik on müük (tuhat tk) ühe lisatuhande dollari kohta. Seose tugevust kordaja suurus üksi ei näita." }
+  ], [
+    { q: "Üksi mudelis on ajalehe kordaja selgelt positiivne, aga koos raadioga peaaegu null. Miks?", a: ["Kes kulutas rohkem ajalehele, kulutas sageli rohkem ka raadiole", "Ajaleht ja raadio vähendavad teineteise mõju", "Mudel tegi arvutusvea"], ok: 0,
+      yes: "Õige. Ajalehe ja raadio kulude korrelatsioon on 0,35. Üksi mudelis saab ajaleht endale osa raadio teenest, koos raadioga see kaob.",
+      no: "Mõtle, mida ajaleht mudelile ütleb, kui raadio kulusid mudel ei näe." },
+    { q: "Võrdle mudeleid „TV + Raadio“ ja „TV + Raadio + Ajaleht“. Kumba eelistaksid?", a: ["Kolme kanaliga, sest rohkem tunnuseid on alati parem", "Kahe kanaliga, sest see on lihtsam ja sama täpne"], ok: 1,
+      yes: "Õige. R² jääb samaks (0,90), seega ajaleht ei anna lisainfot. Samale tulemusele jõuab märkmikus ka Lasso.",
+      no: "Proovi mõlemat ja võrdle tabelis R² väärtusi." }
+  ]];
+  QS.forEach((list, v) => {
+    const box = $("qs" + v);
+    box.innerHTML = `<h2>${v ? "Ennusta ja kontrolli" : "Mõtle kaasa"}</h2>` + list.map((x, i) => `<div class="q"><p id="q${v}${i}">${x.q}</p><div class="row" style="margin:0" role="group" aria-labelledby="q${v}${i}">` +
+      x.a.map((t, j) => `<button data-q="${i}" data-a="${j}" aria-pressed="false">${t}</button>`).join("") + `</div><p class="fb" aria-live="polite"></p></div>`).join("");
+    box.addEventListener("click", e => { const bt = e.target.closest("button"); if (!bt) return; const x = list[bt.dataset.q], q = bt.closest(".q");
+      for (const o of q.querySelectorAll("button")) o.setAttribute("aria-pressed", o === bt);
+      q.querySelector(".fb").textContent = +bt.dataset.a === x.ok ? "✓ " + x.yes : "Veel mitte. " + x.no; });
+  });
+
+  /* ---------- vaated ---------- */
+  const TITLES = ["Jaga reklaamieelarve", "Üks kanal korraga", "Ehita mudel"], DRAW = [draw0, draw1, draw2]; let cur = 0;
+  function view(v) { cur = v; $("title").textContent = TITLES[v]; [0, 1, 2].forEach(i => { $("v" + i).hidden = i !== v; });
+    for (const x of $("tabs").children) x.setAttribute("aria-pressed", +x.dataset.v === v); DRAW[v](); }
+  $("tabs").addEventListener("click", e => { if (e.target.dataset.v) view(+e.target.dataset.v); });
+  view(Math.max(0, ["", "#kanalid", "#mudel"].indexOf(location.hash)));
+  let lastW = innerWidth; addEventListener("resize", () => { if (innerWidth !== lastW) { lastW = innerWidth; DRAW[cur](); } });
+})();
+</script>
+</body>
+</html>
