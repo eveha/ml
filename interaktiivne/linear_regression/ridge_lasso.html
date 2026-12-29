@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ridge ja Lasso</title>
+<!--
+  Iseseisev õppematerjal: ei vaja internetti, teeke ega kontot.
+  Teise või kolmanda vaate avamiseks lisa aadressi lõppu #null või #alfa
+  Reklaamiandmed: Advertising.csv, An Introduction to Statistical Learning (statlearning.com)
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --ink: #191919; --ink-2: #5c5c5c; --grid: #e7e7e7; --axis: #c2c2c2; --soft: #f5f5f3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0; }
+  h2 { font-size: 16px; margin: 24px 0 4px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  [hidden] { display: none !important; }
+  .top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  button { font: inherit; color: var(--ink); background: var(--surface); cursor: pointer; border: 1px solid #8a8a8a; border-radius: 6px; padding: 7px 14px; min-height: 40px; }
+  button:hover { background: var(--soft); }
+  button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.main:hover { background: #3a3a3a; }
+  :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
+  .row label { display: inline-flex; gap: 8px; align-items: center; min-height: 40px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+  input[type=range] { width: 100%; height: 28px; margin: 0; accent-color: var(--ink); }
+  .three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 24px; margin: 12px 0; }
+  @media (min-width: 660px) { .three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .lab { display: flex; justify-content: space-between; gap: 8px; }
+  .lab output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; }
+  .read { background: var(--soft); border-radius: 8px; padding: 12px 16px; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: baseline; }
+  .read b { font-size: 24px; line-height: 1.2; }
+  .bars { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content; gap: 8px 12px; align-items: center; max-width: 640px; margin: 8px 0 12px; }
+  .bars .track { position: relative; height: 18px; border-left: 1px solid var(--axis); }
+  .bars .track i { display: block; height: 18px; border-radius: 0 4px 4px 0; }
+  .bars .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .plot { position: relative; width: 100%; }
+  svg { display: block; user-select: none; -webkit-user-select: none; }
+  svg text { font-size: 13px; fill: var(--ink-2); }
+  .q { border-top: 1px solid var(--grid); padding: 16px 0 8px; }
+  .q p { margin-bottom: 8px; }
+  .q .fb { min-height: 1.5em; margin-top: 8px; }
+  .q button { text-align: left; }
+  .q button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 6px 13px; font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--grid); font-size: 14px; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .small { font-size: 14px; color: var(--ink-2); }
+</style>
+<style>
+  .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; margin: 12px 0; }
+  @media (min-width: 660px) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .leg span.item { display: inline-block; white-space: nowrap; margin-right: 16px; }
+  .w600 { max-width: 600px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 id="title"></h1>
+    <div class="seg" role="group" aria-label="Vali vaade" id="tabs">
+      <button data-v="0">1. Liugur</button><button data-v="1">2. Miks null?</button><button data-v="2">3. Leia α</button>
+    </div>
+  </div>
+
+  <!-- 1 -->
+  <section id="v0">
+    <p>Ridge ja Lasso karistavad mudelit suurte kordajate eest. Karistuse tugevust määrab α (alfa). Liiguta liugurit ja jälgi, mis juhtub reklaamikanalite kordajatega.</p>
+    <div class="row"><span id="ml">Meetod:</span><div class="seg" role="group" aria-labelledby="ml" id="meth0"><button data-m="ridge">Ridge</button><button data-m="lasso">Lasso</button></div></div>
+    <div class="w600"><label class="lab" for="a0"><span>Karistuse tugevus α</span><output id="a0o" for="a0"></output></label><input type="range" id="a0" min="0" max="100" step="1"></div>
+    <h2>Kordajad (standardiseeritud tunnustel)</h2>
+    <div class="bars" id="coef0"></div>
+    <div class="read w600"><span>R² uutel andmetel <b id="r0"></b></span><span id="say0" aria-live="polite"></span></div>
+    <h2>Kordajate teekond</h2>
+    <p class="small">Vasakul on tavaline lineaarne regressioon (α = 0), paremal väga tugev karistus.</p>
+    <div class="plot w600" id="path0"></div>
+    <p class="small" id="note0"></p>
+    <div id="qs0"></div>
+  </section>
+
+  <!-- 2 -->
+  <section id="v1">
+    <p>Võtame ainult ühe kordaja. Mudel otsib kohta, kus <strong>viga + karistus</strong> on kokku kõige väiksem. Suurenda α väärtust ja vaata, kuhu liigub oranži kõvera madalaim punkt.</p>
+    <div class="two w600" style="margin-bottom:0">
+      <div><label class="lab" for="a1"><span>Karistuse tugevus α</span><output id="a1o" for="a1"></output></label><input type="range" id="a1" min="0" max="10" step="0.1"></div>
+      <div><label class="lab" for="w1"><span>Kordaja ilma karistuseta</span><output id="w1o" for="w1"></output></label><input type="range" id="w1" min="0.5" max="5" step="0.1"></div>
+    </div>
+    <div class="two">
+      <div><h2 style="margin-top:8px">Ridge: karistus α · kordaja²</h2><div class="plot" id="pr"></div><p id="tr"></p></div>
+      <div><h2 style="margin-top:8px">Lasso: karistus α · |kordaja|</h2><div class="plot" id="pl"></div><p id="tl"></p></div>
+    </div>
+    <p class="small leg"><span class="item"><span class="key" style="background:#257de0"></span>viga</span> <span class="item"><span class="key" style="background:#8a8a8a"></span>karistus</span> <span class="item"><span class="key" style="background:#f47230"></span>viga + karistus</span></p>
+    <div id="qs1"></div>
+  </section>
+
+  <!-- 3 -->
+  <section id="v2">
+    <p>Ennustad korteri hinda 12 tunnuse põhjal, aga müüdud kortereid on ainult 18. Hinda mõjutavad päriselt kolm tunnust, ülejäänud üheksa on juhuslik müra. Leia α, mille korral mudel eksib <strong>uutel korteritel</strong> kõige vähem.</p>
+    <div class="row"><div class="seg" role="group" aria-label="Meetod" id="meth2"><button data-m="ridge">Ridge</button><button data-m="lasso">Lasso</button></div>
+      <button id="next">Uued andmed</button></div>
+    <div class="w600"><label class="lab" for="a2"><span>Karistuse tugevus α</span><output id="a2o" for="a2"></output></label><input type="range" id="a2" min="0" max="100" step="1"></div>
+    <div class="bars" id="err2"></div>
+    <p id="say2" aria-live="polite"></p>
+    <h2>Viga (RMSE) sõltuvalt α väärtusest</h2>
+    <p class="small">Kõver ilmub sealt, kus oled juba käinud.</p>
+    <div class="plot w600" id="path2"></div>
+    <p class="small leg"><span class="item"><span class="key" style="background:#8a8a8a"></span>treeningandmed</span> <span class="item"><span class="key" style="background:#f47230"></span>uued andmed</span></p>
+    <div class="row"><button id="full">Näita kogu kõverat</button></div>
+    <h2>Mida mudel oluliseks peab?</h2>
+    <div class="plot w600" id="coef2"></div>
+    <p class="small leg"><span class="item"><span class="key" style="background:#3d3d3d"></span>mõjutab hinda</span> <span class="item"><span class="key" style="background:#c2c2c2"></span>juhuslik müra</span></p>
+    <div id="qs2"></div>
+  </section>
+
+  <p class="small" style="margin-top:24px">1. osas on samad reklaamiandmed ja sama jaotus treening- ja testandmeteks mis märkmikus. Korteriandmed on väljamõeldud. α arvud on nagu scikit-learnis: Ridge'i ja Lasso α on eri mõõdus, seega ära võrdle neid omavahel.</p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const DATA = {"adv":{"n":160,"G":[[1.0,0.05387,0.01908],[0.05387,1.0,0.38807],[0.01908,0.38807,1.0]],"c":[3.91569,3.01682,1.21144],"yy":25.93625,"H":[[1.18424,0.05969,0.22723],[0.05969,1.03792,0.35545],[0.22723,0.35545,1.74602]],"d":[5.06508,2.96857,1.50872],"zz":31.71375,"tv":31.56359},"flats":[{"n":18,"G":[[1.0,-0.23073,0.44023,0.34175,-0.03235,0.05377,0.01561,-0.21172,0.15646,0.64998,-0.19027,0.15861],[-0.23073,1.0,0.18535,0.10476,0.03919,0.3817,-0.14344,0.61659,-0.28438,-0.28366,0.40811,0.20298],[0.44023,0.18535,1.0,0.45771,-0.17444,0.48225,0.03265,0.05701,0.1277,0.37362,0.39721,0.46934],[0.34175,0.10476,0.45771,1.0,-0.28275,-0.04889,0.40272,0.29361,-0.32838,0.2425,0.06819,0.0308],[-0.03235,0.03919,-0.17444,-0.28275,1.0,0.07119,0.25293,-0.27899,0.67921,-0.15485,-0.19326,0.22043],[0.05377,0.3817,0.48225,-0.04889,0.07119,1.0,-0.17988,0.02393,0.40454,-0.03758,0.36687,0.63572],[0.01561,-0.14344,0.03265,0.40272,0.25293,-0.17988,1.0,-0.00651,0.09825,-0.10109,-0.00562,0.16056],[-0.21172,0.61659,0.05701,0.29361,-0.27899,0.02393,-0.00651,1.0,-0.44318,-0.0679,-0.02136,-0.09118],[0.15646,-0.28438,0.1277,-0.32838,0.67921,0.40454,0.09825,-0.44318,1.0,0.07256,-0.14137,0.30162],[0.64998,-0.28366,0.37362,0.2425,-0.15485,-0.03758,-0.10109,-0.0679,0.07256,1.0,-0.24169,0.08582],[-0.19027,0.40811,0.39721,0.06819,-0.19326,0.36687,-0.00562,-0.02136,-0.14137,-0.24169,1.0,0.01408],[0.15861,0.20298,0.46934,0.0308,0.22043,0.63572,0.16056,-0.09118,0.30162,0.08582,0.01408,1.0]],"c":[36.6613,-38.04477,-2.40177,5.37946,4.42236,-14.28611,3.9127,-25.99787,15.52848,26.04364,-23.66044,-4.53642],"yy":2603.51575,"H":[[0.88393,-0.02758,0.04926,0.42808,-0.14718,0.02048,0.56683,0.03174,-0.00892,0.1738,-0.06989,-0.00484],[-0.02758,0.65673,0.00882,-0.03603,0.31487,0.09835,0.03904,0.3013,0.01824,0.02726,0.28385,0.01992],[0.04926,0.00882,0.91681,0.03148,-0.06938,0.46566,0.0411,-0.03552,0.32212,-0.00036,-0.06199,0.30156],[0.42808,-0.03603,0.03148,1.41639,0.01896,-0.01303,0.1807,-0.03523,-0.01881,0.06429,-0.05591,0.11331],[-0.14718,0.31487,-0.06938,0.01896,1.34004,0.02804,-0.06377,0.12107,-0.00557,0.07822,0.16174,0.01091],[0.02048,0.09835,0.46566,-0.01303,0.02804,1.91742,-0.01522,-0.01508,0.17786,0.0861,-0.03967,0.03274],[0.56683,0.03904,0.0411,0.1807,-0.06377,-0.01522,2.59211,0.03716,0.01082,0.11464,-0.11477,-0.03582],[0.03174,0.3013,-0.03552,-0.03523,0.12107,-0.01508,0.03716,1.42132,-0.01853,-0.01744,0.10701,-0.01497],[-0.00892,0.01824,0.32212,-0.01881,-0.00557,0.17786,0.01082,-0.01853,0.95247,0.0045,-0.03043,0.10924],[0.1738,0.02726,-0.00036,0.06429,0.07822,0.0861,0.11464,-0.01744,0.0045,0.61127,0.07346,0.00653],[-0.06989,0.28385,-0.06199,-0.05591,0.16174,-0.03967,-0.11477,0.10701,-0.03043,0.07346,0.93482,0.04581],[-0.00484,0.01992,0.30156,0.11331,0.01091,0.03274,-0.03582,-0.01497,0.10924,0.00653,0.04581,0.98939]],"d":[33.97527,-18.18789,-7.0566,18.7631,-15.51139,-7.50242,20.03941,-7.5051,-2.83035,3.15218,-10.15463,-5.19845],"zz":2471.51458,"tv":2114.22604},{"n":18,"G":[[1.0,-0.26015,-0.08432,0.60421,-0.40608,-0.19627,0.71283,-0.12752,0.18662,0.43838,0.17013,0.39767],[-0.26015,1.0,-0.08465,-0.21699,0.4834,0.11879,-0.39617,0.38044,-0.04597,-0.05512,0.05561,0.30688],[-0.08432,-0.08465,1.0,-0.02855,-0.2075,0.64889,0.00124,-0.29781,0.45377,-0.03842,0.75295,0.46288],[0.60421,-0.21699,-0.02855,1.0,-0.1934,-0.06764,0.45684,0.00531,0.18584,0.12474,0.00498,0.42397],[-0.40608,0.4834,-0.2075,-0.1934,1.0,0.02719,-0.48308,0.11726,0.06414,0.04872,-0.05609,0.09723],[-0.19627,0.11879,0.64889,-0.06764,0.02719,1.0,-0.24288,-0.31508,0.19741,0.09834,0.36145,0.21899],[0.71283,-0.39617,0.00124,0.45684,-0.48308,-0.24288,1.0,-0.08373,0.18995,0.24535,0.12731,0.26121],[-0.12752,0.38044,-0.29781,0.00531,0.11726,-0.31508,-0.08373,1.0,-0.13078,-0.43157,-0.34468,0.01142],[0.18662,-0.04597,0.45377,0.18584,0.06414,0.19741,0.18995,-0.13078,1.0,0.37517,0.78315,0.46159],[0.43838,-0.05512,-0.03842,0.12474,0.04872,0.09834,0.24535,-0.43157,0.37517,1.0,0.39204,0.0808],[0.17013,0.05561,0.75295,0.00498,-0.05609,0.36145,0.12731,-0.34468,0.78315,0.39204,1.0,0.57316],[0.39767,0.30688,0.46288,0.42397,0.09723,0.21899,0.26121,0.01142,0.46159,0.0808,0.57316,1.0]],"c":[33.14578,-22.37221,-14.38913,18.20663,-20.41013,-7.54203,32.99144,-8.07845,10.04795,20.00461,-2.09184,-2.59865],"yy":2259.86124,"H":[[1.09621,-0.00768,-0.04165,0.33205,-0.07842,0.00017,0.28054,0.06286,-0.02282,0.31768,-0.01461,-0.02005],[-0.00768,0.81984,0.02675,-0.01303,0.32015,0.02168,-0.03634,0.28832,-0.03279,-0.06717,0.32999,-0.00355],[-0.04165,0.02675,1.11197,-0.05003,-0.06342,0.34454,-0.08437,-0.00856,0.45872,-0.00672,-0.08777,0.34375],[0.33205,-0.01303,-0.05003,0.80997,-0.00713,-0.03354,0.15035,0.1145,0.09465,0.03855,-0.06278,0.07133],[-0.07842,0.32015,-0.06342,-0.00713,1.2725,0.02734,-0.00501,0.17887,0.0434,-0.10221,0.12978,-0.01601],[0.00017,0.02168,0.34454,-0.03354,0.02734,0.71315,0.05441,-0.02125,0.11166,-0.06473,-0.03989,0.05964],[0.28054,-0.03634,-0.08437,0.15035,-0.00501,0.05441,0.79339,0.0337,0.01782,0.02868,-0.1022,0.03274],[0.06286,0.28832,-0.00856,0.1145,0.17887,-0.02125,0.0337,1.22171,0.08867,-0.05136,0.10867,0.04009],[-0.02282,-0.03279,0.45872,0.09465,0.0434,0.11166,0.01782,0.08867,1.9038,-0.10767,-0.13464,0.30371],[0.31768,-0.06717,-0.00672,0.03855,-0.10221,-0.06473,0.02868,-0.05136,-0.10767,0.89068,0.02805,-0.09788],[-0.01461,0.32999,-0.08777,-0.06278,0.12978,-0.03989,-0.1022,0.10867,-0.13464,0.02805,1.37967,-0.13088],[-0.02005,-0.00355,0.34375,0.07133,-0.01601,0.05964,0.03274,0.04009,0.30371,-0.09788,-0.13088,1.49952]],"d":[34.20645,-20.0819,-15.81832,13.73971,-8.45168,-3.99566,12.40495,-3.50768,-3.06251,10.81267,-9.75535,1.18863],"zz":2426.79016,"tv":2181.50374},{"n":18,"G":[[1.0,0.15683,-0.26925,0.3635,-0.01757,-0.65176,0.52285,0.18421,0.00258,0.41248,-0.05463,-0.08471],[0.15683,1.0,0.18796,0.16091,0.51822,-0.06975,0.09877,0.34852,-0.12494,0.08655,0.15769,0.09054],[-0.26925,0.18796,1.0,0.28047,-0.05491,0.40971,0.13805,0.11683,0.17262,-0.11613,-0.13014,0.08349],[0.3635,0.16091,0.28047,1.0,0.08834,0.1265,0.54624,-0.11043,0.01413,-0.08225,-0.11515,-0.06227],[-0.01757,0.51822,-0.05491,0.08834,1.0,0.05053,0.18219,0.57028,-0.18135,0.01769,0.34395,-0.12744],[-0.65176,-0.06975,0.40971,0.1265,0.05053,1.0,-0.08892,0.07486,0.02003,-0.52844,-0.01594,0.21957],[0.52285,0.09877,0.13805,0.54624,0.18219,-0.08892,1.0,0.29838,0.30196,-0.15974,-0.10186,-0.05718],[0.18421,0.34852,0.11683,-0.11043,0.57028,0.07486,0.29838,1.0,-0.00468,0.03292,0.34233,-0.01635],[0.00258,-0.12494,0.17262,0.01413,-0.18135,0.02003,0.30196,-0.00468,1.0,0.06021,-0.28057,-0.15332],[0.41248,0.08655,-0.11613,-0.08225,0.01769,-0.52844,-0.15974,0.03292,0.06021,1.0,-0.09902,-0.11714],[-0.05463,0.15769,-0.13014,-0.11515,0.34395,-0.01594,-0.10186,0.34233,-0.28057,-0.09902,1.0,-0.27834],[-0.08471,0.09054,0.08349,-0.06227,-0.12744,0.21957,-0.05718,-0.01635,-0.15332,-0.11714,-0.27834,1.0]],"c":[25.91521,-33.749,-31.48178,-0.49134,-12.77507,-25.70019,12.43954,-2.62298,16.22276,16.51162,-3.81789,-9.40549],"yy":3073.62818,"H":[[0.69596,-0.03429,-0.01991,0.24052,-0.02942,-0.01177,0.21083,-0.05458,-0.05122,0.19408,-0.02333,-0.00624],[-0.03429,1.21149,-0.09229,0.00826,0.32871,-0.0328,-0.12119,0.4358,0.01376,0.01417,0.62282,0.03364],[-0.01991,-0.09229,2.49545,0.01261,0.02896,0.56214,0.34139,0.09595,0.58703,-0.01075,-0.27715,0.49057],[0.24052,0.00826,0.01261,1.34756,-0.00289,0.02743,0.15214,-0.04069,-0.08024,0.10919,-0.04244,-0.01004],[-0.02942,0.32871,0.02896,-0.00289,0.68331,0.01412,-0.03561,0.14936,-0.017,-0.0242,0.20031,0.05984],[-0.01177,-0.0328,0.56214,0.02743,0.01412,0.95036,0.08272,0.0324,0.08392,0.04311,-0.15382,0.0784],[0.21083,-0.12119,0.34139,0.15214,-0.03561,0.08272,1.2412,0.03427,-0.14461,0.1398,-0.3382,0.00619],[-0.05458,0.4358,0.09595,-0.04069,0.14936,0.0324,0.03427,1.00519,0.02776,0.03085,0.20937,0.02802],[-0.05122,0.01376,0.58703,-0.08024,-0.017,0.08392,-0.14461,0.02776,1.67369,-0.0606,0.06111,0.11203],[0.19408,0.01417,-0.01075,0.10919,-0.0242,0.04311,0.1398,0.03085,-0.0606,0.71692,-0.00505,-0.01817],[-0.02333,0.62282,-0.27715,-0.04244,0.20031,-0.15382,-0.3382,0.20937,0.06111,-0.00505,2.24451,0.05325],[-0.00624,0.03364,0.49057,-0.01004,0.05984,0.0784,0.00619,0.02802,0.11203,-0.01817,0.05325,0.94285]],"d":[24.92981,-23.59567,-17.86831,8.72456,-7.50263,-3.16325,7.45081,-9.31696,-6.29676,7.05068,-9.79882,-4.88646],"zz":2032.70375,"tv":2030.46598}]};
+  const $ = id => document.getElementById(id);
+  const fmt = (v, d = 2) => { const s = Math.abs(v).toFixed(d); return (v < 0 && +s ? "−" : "") + s.replace(".", ","); };
+  const aFmt = a => a === 0 ? "0" : a < 10 ? fmt(a, a < 1 ? 2 : 1) : String(Math.round(a));
+  const ORANGE = "#f47230", BLUE = "#257de0", AQUA = "#00b894", GRAY = "#8a8a8a";
+
+  /* ---------- lahendajad (sama kaofunktsioon mis scikit-learnis) ---------- */
+  function solve(D, method, a) {
+    const k = D.c.length;
+    if (method === "ridge" || a === 0) {
+      const A = D.G.map((r, i) => [...r.map((v, j) => v + (i === j ? a / D.n : 0)), D.c[i]]);
+      for (let i = 0; i < k; i++) {
+        let p = i; for (let j = i + 1; j < k; j++) if (Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j; [A[i], A[p]] = [A[p], A[i]];
+        for (let j = 0; j < k; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let c = i; c <= k; c++) A[j][c] -= f * A[i][c]; }
+      }
+      return A.map((r, i) => r[k] / r[i]);
+    }
+    const w = Array(k).fill(0);
+    for (let it = 0; it < 20000; it++) {
+      let ch = 0;
+      for (let j = 0; j < k; j++) {
+        let r = D.c[j]; for (let i = 0; i < k; i++) if (i !== j) r -= D.G[j][i] * w[i];
+        const v = Math.sign(r) * Math.max(0, Math.abs(r) - a) / D.G[j][j]; ch = Math.max(ch, Math.abs(v - w[j])); w[j] = v;
+      }
+      if (ch < 1e-9) break;
+    }
+    return w;
+  }
+  const mse = (Q, d, y, w) => { let s = y; for (let i = 0; i < w.length; i++) { s -= 2 * w[i] * d[i]; for (let j = 0; j < w.length; j++) s += w[i] * w[j] * Q[i][j]; } return Math.max(0, s); };
+  function sweep(D, method, [lo, hi]) {
+    return Array.from({ length: 101 }, (_, t) => { const a = t ? 10 ** (lo + t * (hi - lo) / 100) : 0, w = solve(D, method, a);
+      return { a, w, train: Math.sqrt(mse(D.G, D.c, D.yy, w)), test: Math.sqrt(mse(D.H, D.d, D.zz, w)) }; });
+  }
+
+  /* ---------- joonis ---------- */
+  function chart(w, h, xr, yr, xt, yt, xl, yl, pl = 44) {
+    const P = { l: pl, r: 14, t: 10, b: 42 }, iw = w - P.l - P.r, ih = h - P.t - P.b;
+    const x = v => P.l + (v - xr[0]) / (xr[1] - xr[0]) * iw, y = v => P.t + (yr[1] - v) / (yr[1] - yr[0]) * ih;
+    let g = "";
+    for (const v of yt) g += `<line x1="${P.l}" x2="${w - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? "#e7e7e7" : "#c2c2c2"}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    for (const [v, t] of xt) g += `<text x="${x(v)}" y="${h - P.b + 18}" text-anchor="middle">${t}</text>`;
+    g += `<text x="${P.l + iw / 2}" y="${h - 5}" text-anchor="middle">${xl}</text><text text-anchor="middle" transform="translate(12 ${P.t + ih / 2}) rotate(-90)">${yl}</text>`;
+    return { x, y, g, top: P.t, bottom: h - P.b, path: (pts, c, sw = 3) => `<path d="M${pts.map(q => x(q[0]).toFixed(1) + " " + y(q[1]).toFixed(1)).join("L")}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+      dot: (a, b, c) => `<circle cx="${x(a)}" cy="${y(b)}" r="6" fill="${c}" stroke="#fff" stroke-width="2"/>` };
+  }
+  const svg = (w, h, label, g) => `<svg width="${w}" height="${h}" role="img" aria-label="${label}">${g}</svg>`;
+  const ticks = ([lo, hi]) => { const o = [[0, "0"]]; for (let e = Math.ceil(lo); e <= hi; e++) { const t = (e - lo) / (hi - lo) * 100; if (t > 8) o.push([t, String(10 ** e).replace(".", ",")]); } return o; };
+  const press = (box, m) => { for (const x of $(box).children) x.setAttribute("aria-pressed", x.dataset.m === m); };
+
+  /* ---------- 1. liugur ---------- */
+  const R0 = { ridge: [-1, 4], lasso: [-2, 1] }, S0 = { ridge: sweep(DATA.adv, "ridge", R0.ridge), lasso: sweep(DATA.adv, "lasso", R0.lasso) };
+  const CH = [["TV", BLUE], ["Raadio", ORANGE], ["Ajaleht", AQUA]];
+  let m0 = "ridge", t0 = 0;
+  function draw0() {
+    const s = S0[m0][t0], zero = CH.filter((_, i) => s.w[i] === 0).map(c => c[0]), r2 = 1 - s.test ** 2 / DATA.adv.tv;
+    press("meth0", m0); $("a0").value = t0; $("a0o").textContent = aFmt(s.a);
+    $("coef0").innerHTML = CH.map(([n, c], i) => `<span><span class="key" style="background:${c}"></span>${n}</span><span class="track"><i style="width:${Math.max(0, s.w[i]) / 4 * 100}%;background:${c}"></i></span><span class="num">${s.w[i] === 0 ? "0 (väljas)" : fmt(s.w[i])}</span>`).join("");
+    $("r0").textContent = fmt(r2);
+    $("say0").textContent = t0 === 0 ? "Karistust ei ole: see on tavaline lineaarne regressioon."
+      : zero.length === 3 ? "Kõik kordajad on nullis. Mudel ennustab kõigile keskmist müüki."
+      : r2 < .6 ? "Karistus on nii tugev, et mudel jääb liiga lihtsaks (alasobitamine)."
+      : zero.length ? `Lasso jättis mudelist välja: ${zero.join(" ja ").toLowerCase().replace("tv", "TV")}.` : "Kõik kanalid on endiselt mudelis.";
+    const w = $("path0").clientWidth, F = chart(w, 270, [0, 100], [0, 4], ticks(R0[m0]), [0, 1, 2, 3, 4], "α", "Kordaja");
+    $("path0").innerHTML = svg(w, 270, "Kordajad sõltuvalt karistuse tugevusest", F.g + `<line x1="${F.x(t0)}" x2="${F.x(t0)}" y1="${F.top}" y2="${F.bottom}" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>` +
+      CH.map((c, i) => F.path(S0[m0].map((q, t) => [t, q.w[i]]), c[1])).join("") + CH.map((c, i) => F.dot(t0, s.w[i], c[1])).join(""));
+    $("note0").textContent = m0 === "ridge" ? "Ridge kahandab kordajaid sujuvalt, aga ei vii ühtegi täpselt nulli. Ajalehe kordaja vahepeal isegi kasvab: ajaleht ja raadio on omavahel seotud ning Ridge jagab mõju nende vahel."
+      : "Lasso viib kordajad ükshaaval täpselt nulli. Märkmikus valiti α = 0,1: vaata, milline kanal on seal juba väljas.";
+  }
+  $("meth0").addEventListener("click", e => { if (!e.target.dataset.m) return; m0 = e.target.dataset.m; draw0(); });
+  $("a0").addEventListener("input", e => { t0 = +e.target.value; draw0(); });
+
+  /* ---------- 2. miks null ---------- */
+  let a1 = 2, w1 = 2;
+  function draw1() {
+    $("a1").value = a1; $("w1").value = w1; $("a1o").textContent = fmt(a1, 1); $("w1o").textContent = fmt(w1, 1);
+    const go = (box, txt, pen, best) => {
+      const w = $(box).clientWidth, F = chart(w, 260, [-2, 6], [0, 30], [-2, 0, 2, 4, 6].map(v => [v, String(v).replace("-", "−")]), [0, 10, 20, 30], "Kordaja", "Viga ja karistus"), err = v => (v - w1) ** 2;
+      const xs = Array.from({ length: 161 }, (_, i) => -2 + i * .05), id = "c" + box, tot = err(best) + pen(best);
+      $(box).innerHTML = svg(w, 260, `Vea, karistuse ja nende summa kõverad, miinimum kohal ${fmt(best)}`, `<defs><clipPath id="${id}"><rect x="44" y="${F.top}" width="${w - 58}" height="${F.bottom - F.top}"/></clipPath></defs>${F.g}
+        <line x1="${F.x(0)}" x2="${F.x(0)}" y1="${F.top}" y2="${F.bottom}" stroke="#c2c2c2"/><g clip-path="url(#${id})">${F.path(xs.map(v => [v, err(v)]), BLUE, 2)}${F.path(xs.map(v => [v, pen(v)]), GRAY, 2)}${F.path(xs.map(v => [v, err(v) + pen(v)]), ORANGE)}</g>
+        <line x1="${F.x(best)}" x2="${F.x(best)}" y1="${F.y(tot)}" y2="${F.bottom}" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>${F.dot(best, tot, ORANGE)}`);
+      $(txt).innerHTML = best === 0 ? "Parim kordaja: <strong>täpselt 0</strong>. Tunnus langeb mudelist välja." : `Parim kordaja: <strong>${fmt(best)}</strong>`;
+    };
+    go("pr", "tr", v => a1 * v * v, w1 / (1 + a1)); go("pl", "tl", v => a1 * Math.abs(v), Math.max(0, w1 - a1 / 2));
+  }
+  $("a1").addEventListener("input", e => { a1 = +e.target.value; draw1(); });
+  $("w1").addEventListener("input", e => { w1 = +e.target.value; draw1(); });
+
+  /* ---------- 3. leia α ---------- */
+  const R2 = { ridge: [-1, 3], lasso: [-1, 1.7] }, NAMES = ["Pindala", "Kaugus kesklinnast", "Maja vanus", "Majanumber", "Postkasti number", "Omaniku sünnikuu", "Ukse kõrgus", "Kuulutuse nädalapäev", "Kuulutuse pikkus", "Naabri pikkus", "Võtmete arv", "Trepiastmete arv"];
+  let m2 = "lasso", t2 = 0, set = 0, seen, all;
+  const S2 = DATA.flats.map(D => ({ ridge: sweep(D, "ridge", R2.ridge), lasso: sweep(D, "lasso", R2.lasso) }));
+  const fresh = () => { seen = new Set([0]); all = false; t2 = 0; };
+  function draw2() {
+    const S = S2[set][m2], s = S[t2], min = Math.min(...S.map(q => q.test)), ok = s.test <= min * 1.02, z = s.w.filter(v => v === 0).length;
+    press("meth2", m2); $("a2").value = t2; $("a2o").textContent = aFmt(s.a); $("full").textContent = all ? "Peida kõver" : "Näita kogu kõverat";
+    const row = (n, v, c) => `<span><span class="key" style="background:${c}"></span>${n}</span><span class="track"><i style="width:${Math.min(100, v / 65 * 100)}%;background:${c}"></i></span><span class="num">${fmt(v, 1)}</span>`;
+    $("err2").innerHTML = row("Viga treeningandmetel", s.train, GRAY) + row("Viga uutel andmetel", s.test, ORANGE);
+    const best = S.findIndex(q => q.test === min);
+    $("say2").textContent = ok ? `✓ Leidsid hea α! Ilma karistuseta oli viga uutel andmetel ${fmt(S[0].test, 1)}, nüüd ${fmt(s.test, 1)} tuhat €.` + (m2 === "lasso" ? ` Lasso jättis välja ${z} tunnust.` : "")
+      : t2 === 0 ? "Ilma karistuseta sobib mudel treeningandmetega väga hästi, aga uutel korteritel eksib palju. See on ülesobitamine."
+      : t2 < best ? "Karistus on veel liiga nõrk: mudel õpib ka müra." : "Karistus on liiga tugev: mudel kaotab ka olulise info (alasobitamine).";
+    const w = $("path2").clientWidth, F = chart(w, 270, [0, 100], [0, 65], ticks(R2[m2]), [0, 20, 40, 60], "α", "Viga (tuhat €)");
+    let g = F.g; const segs = []; for (let t = 0; t <= 100; t++) if (all || seen.has(t)) { const l = segs[segs.length - 1]; if (l && l[l.length - 1] === t - 1) l.push(t); else segs.push([t]); }
+    for (const [k, c] of [["train", GRAY], ["test", ORANGE]]) { for (const l of segs) g += l.length > 1 ? F.path(l.map(t => [t, S[t][k]]), c) : `<circle cx="${F.x(l[0])}" cy="${F.y(S[l[0]][k])}" r="2" fill="${c}"/>`; g += F.dot(t2, s[k], c); }
+    $("path2").innerHTML = svg(w, 270, "Viga treeningandmetel ja uutel andmetel sõltuvalt karistuse tugevusest", g);
+    /* kordajad: nullist vasakule ja paremale */
+    const cw = $("coef2").clientWidth, L = 158, mid = L + (cw - L - 46) / 2, sc = (cw - L - 46) / 2 / 45; let b = `<line x1="${mid}" x2="${mid}" y1="0" y2="${NAMES.length * 24}" stroke="#c2c2c2"/>`;
+    NAMES.forEach((n, i) => { const v = s.w[i], len = Math.min(45, Math.abs(v)) * sc, y = i * 24;
+      b += `<text x="0" y="${y + 16}" style="fill:#191919">${n}</text><rect class="cf" x="${v < 0 ? mid - len : mid}" y="${y + 4}" width="${len}" height="16" rx="3" fill="${i < 3 ? "#3d3d3d" : "#c2c2c2"}"/><text x="${cw}" y="${y + 16}" text-anchor="end">${v === 0 ? "0" : fmt(v, 1)}</text>`; });
+    $("coef2").innerHTML = svg(cw, NAMES.length * 24, "Kordajad 12 tunnusel", b);
+  }
+  $("meth2").addEventListener("click", e => { if (!e.target.dataset.m) return; m2 = e.target.dataset.m; fresh(); draw2(); });
+  $("next").onclick = () => { set = (set + 1) % S2.length; fresh(); draw2(); };
+  $("full").onclick = () => { all = !all; draw2(); };
+  $("a2").addEventListener("input", e => { const n = +e.target.value; for (let t = Math.min(n, t2); t <= Math.max(n, t2); t++) seen.add(t); t2 = n; draw2(); });
+
+  /* ---------- küsimused ---------- */
+  const QS = [[
+    { q: "Lasso viis ajalehe kordaja nulli. Mida see tähendab?", a: ["Ajalehereklaam ei mõju kunagi", "TV ja raadio kõrval ei aita ajaleht müüki paremini ennustada", "Ajalehe andmed on vigased"], ok: 1,
+      yes: "Õige. Lasso räägib ennustamisest selle andmestiku ja nende tunnuste korral, mitte põhjustest.", no: "Mõtle, millised tunnused on mudelis veel ja milleks mudelit kasutame." },
+    { q: "Miks tunnused enne Ridge'i ja Lassot standardiseeritakse?", a: ["Muidu sõltuks karistus tunnuse mõõtühikust", "Muidu ei saa mudelit arvutada", "Et kordajad oleksid positiivsed"], ok: 0,
+      yes: "Õige. Kui sama kulu on kirjas dollarites, mitte tuhandetes, on kordaja 1000 korda väiksem ja jääks karistusest peaaegu puutumata.", no: "Karistus arvestab kordaja suurust. Mis juhtub kordajaga, kui muuta tunnuse ühikut?" }
+  ], [
+    { q: "Miks viib Lasso kordaja täpselt nulli, aga Ridge mitte?", a: ["Lasso kasutab alati suuremat α väärtust", "Lasso karistuse kõveral on nulli kohal terav nurk", "Ridge ei karista väikseid mudeleid"], ok: 1,
+      yes: "Õige. Teravas nurgas võib summa miinimum kinni jääda. Ridge'i karistus on nulli juures lame, seega kordaja jõuab nullile lähedale, aga mitte päris nulli.", no: "Vaata halli kõverat nulli kohal: mille poolest need kaks joonist erinevad?" }
+  ], [
+    { q: "Miks ei tohi α väärtust valida treeningandmete vea järgi?", a: ["Treeningviga on alati väikseim siis, kui karistust ei ole", "Treeningviga ei saa arvutada", "Treeningviga ei muutu"], ok: 0,
+      yes: "Õige. Treeningviga soovitaks alati α = 0. Seepärast hinnatakse viga andmetel, mida mudel pole näinud. Märkmikus teeb seda ristvalideerimine (GridSearchCV).", no: "Näita kogu kõverat ja vaata, kus on halli joone madalaim koht." },
+    { q: "Millal eelistada Lassot Ridge'ile?", a: ["Kui arvad, et paljud tunnused on ebaolulised", "Kui tahad kindlasti kõik tunnused alles jätta", "Alati, sest see on täpsem"], ok: 0,
+      yes: "Õige. Lasso valib tunnuseid. Kui aga paljud tunnused loevad veidi ja on omavahel seotud, on Ridge sageli stabiilsem.", no: "Võrdle, mitu müratunnust kumbki meetod siin nulli viib." }
+  ]];
+  QS.forEach((list, v) => {
+    const box = $("qs" + v);
+    box.innerHTML = `<h2>Mõtle kaasa</h2>` + list.map((x, i) => `<div class="q"><p id="q${v}${i}">${x.q}</p><div class="row" style="margin:0" role="group" aria-labelledby="q${v}${i}">` +
+      x.a.map((t, j) => `<button data-q="${i}" data-a="${j}" aria-pressed="false">${t}</button>`).join("") + `</div><p class="fb" aria-live="polite"></p></div>`).join("");
+    box.addEventListener("click", e => { const bt = e.target.closest("button"); if (!bt) return; const x = list[bt.dataset.q], q = bt.closest(".q");
+      for (const o of q.querySelectorAll("button")) o.setAttribute("aria-pressed", o === bt);
+      q.querySelector(".fb").textContent = +bt.dataset.a === x.ok ? "✓ " + x.yes : "Veel mitte. " + x.no; });
+  });
+
+  /* ---------- vaated ---------- */
+  const TITLES = ["Ridge ja Lasso", "Miks Lasso nulli viib?", "Leia parim α"], DRAW = [draw0, draw1, draw2]; let view = 0;
+  function show(v) { view = v; $("title").textContent = TITLES[v]; [0, 1, 2].forEach(i => { $("v" + i).hidden = i !== v; });
+    for (const x of $("tabs").children) x.setAttribute("aria-pressed", +x.dataset.v === v); DRAW[v](); }
+  $("tabs").addEventListener("click", e => { if (e.target.dataset.v) show(+e.target.dataset.v); });
+  fresh(); show(Math.max(0, ["", "#null", "#alfa"].indexOf(location.hash)));
+  let lastW = innerWidth; addEventListener("resize", () => { if (innerWidth !== lastW) { lastW = innerWidth; DRAW[view](); } });
+})();
+</script>
+</body>
+</html>
